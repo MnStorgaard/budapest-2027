@@ -28,10 +28,12 @@ const HOTELS = [
     text: "Tæt på metroen ved Oktogon og gåafstand til barerne. Enkelt hotel, men morgenmaden er med.", slug: "medosz", q: "Medos Hotel, Jókai tér 9, Budapest" },
   { id: "re", name: "12 Revay", stars: 3, web: "https://12revay.accenthotels.com/en", img: "https://12revay.accenthotels.com/media/cache/heroSlideImage/uploads/12Revay/1920x1280%20-%20Slider%20desktop/Accent_12Revay_1920x1280_008.jpg", alt: "Hotellets facade", area: "Révay utca 12 · 6. distrikt", score: "8,9", loc: "9,7", price: { thu: 14231, wed: 18305 }, food: false, cancel: false,
     text: "I en sidegade ved basilikaen. Prisen er uden morgenmad og uden ret til afbestilling.", slug: "12-revay", q: "12 Revay Hotel, Révay utca 12, Budapest" },
+  { id: "ze", name: "Zenit Palace", stars: 4, web: "https://budapest.zenithoteles.com/en/", img: "https://api.zenithoteles.com/hotels/45/images/IaSAyQEKT79K3TF.webp", alt: "Den overdækkede gårdhave", area: "Apáczai Csere János utca 7 · 5. distrikt", score: "9,0", loc: "9,8", price: { thu: 14248, wed: 18159 }, food: false, cancel: false, tag: "Ved floden",
+    text: "50 meter fra Donau, med overdækket gårdhave. Morgenmad koster ca. 135 kr. ekstra om dagen.", slug: "zenit-budapest-palace", q: "Hotel Zenit Budapest Palace, Budapest" },
   { id: "an", name: "Three Corners Anna", stars: 3, web: "https://threecorners.com/budapest/hotel-anna/", img: "https://threecorners.com/wp-content/uploads/2022/12/Anna-Hotel-45_Executive-room-scaled.jpg", alt: "Executive-værelse", area: "Gyulai Pál utca 14 · 8. distrikt", score: "9,2", loc: null, price: { thu: 15520, wed: 19009 }, food: false, cancel: true,
     text: "Roligere gade, stadig tæt på det jødiske kvarter. Gratis afbestilling, men prisen er uden morgenmad.", slug: "the-three-corners-anna", q: "Three Corners Hotel Anna, Gyulai Pál utca 14, Budapest" },
   { id: "ma", name: "Mera", stars: 4, web: "https://merahotel.hu/?lang=en", img: "https://merahotel.hu/wp-content/uploads/2021/09/Standard-szoba-960x720.jpg", alt: "Superior-værelse", area: "Bajcsy-Zsilinszky út 31 · 6. distrikt", score: "9,3", loc: "9,6", price: { thu: 17142, wed: 21903 }, food: true, cancel: false, tag: "Højeste score",
-    text: "Det bedst bedømte af de fem, med terrasse og morgenmad. Også det dyreste.", slug: "mera", q: "Mera Hotel, Bajcsy-Zsilinszky út 31, Budapest" }
+    text: "Det bedst bedømte af de seks, med terrasse og morgenmad. Også det dyreste.", slug: "mera", q: "Mera Hotel, Bajcsy-Zsilinszky út 31, Budapest" }
 ];
 const CATS = { bad: "Bade", mad: "Mad og vin", hist: "Historie", akt: "Aktivt og skævt", by: "Byen og udsigt" };
 // slots: day+part (m = morning, a = afternoon, e = evening). late = works after 21. h = hours incl. short walk.
