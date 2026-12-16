@@ -11,27 +11,27 @@ const TRIPS = [
 const FLIGHTS = [
   { id: "w1", trip: "wed", out: ["Ryanair", "14.20", "16.10"], back: ["Ryanair", "12.40", "14.40"], total: 11104, note: "Billigst" },
   { id: "w2", trip: "wed", out: ["Wizz Air", "14.40", "16.35"], back: ["Ryanair", "12.40", "14.40"], total: 11609 },
-  { id: "w3", trip: "wed", out: ["Wizz Air", "14.40", "16.35"], back: ["Wizz Air", "12.10", "14.10"], total: 12845, note: "Samme selskab begge veje" },
+  { id: "w3", trip: "wed", out: ["Wizz Air", "14.40", "16.35"], back: ["Wizz Air", "12.10", "14.10"], total: 12845 },
   { id: "w4", trip: "wed", out: ["SAS", "17.50", "19.40"], back: ["Ryanair", "12.40", "14.40"], total: 14977, note: "Efter arbejde" },
-  { id: "w5", trip: "wed", out: ["Ryanair", "14.20", "16.10"], back: ["Norwegian", "15.55", "17.45"], total: 14357, note: "Giver en formiddag søndag" },
-  { id: "w6", trip: "wed", out: ["SAS", "17.50", "19.40"], back: ["Norwegian", "15.55", "17.45"], total: 17172, note: "Efter arbejde + formiddag søndag" },
+  { id: "w5", trip: "wed", out: ["Ryanair", "14.20", "16.10"], back: ["Norwegian", "15.55", "17.45"], total: 14357, note: "Fri søndag formiddag" },
+  { id: "w6", trip: "wed", out: ["SAS", "17.50", "19.40"], back: ["Norwegian", "15.55", "17.45"], total: 17172 },
   { id: "t1", trip: "thu", out: ["SAS", "07.55", "09.45"], back: ["Wizz Air", "12.10", "14.10"], total: 18330, note: "Billigste morgenfly" },
-  { id: "t2", trip: "thu", out: ["SAS", "07.55", "09.45"], back: ["Norwegian", "15.55", "17.45"], total: 18812, note: "Giver en formiddag søndag" },
+  { id: "t2", trip: "thu", out: ["SAS", "07.55", "09.45"], back: ["Norwegian", "15.55", "17.45"], total: 18812, note: "Fri søndag formiddag" },
   { id: "t3", trip: "thu", out: ["SAS", "07.55", "09.45"], back: ["Ryanair", "12.40", "14.40"], total: 20412 },
-  { id: "t4", trip: "thu", out: ["Norwegian", "12.30", "14.15"], back: ["Wizz Air", "12.10", "14.10"], total: 15967, note: "Billigere, men først fremme kl. 14.15" }
+  { id: "t4", trip: "thu", out: ["Norwegian", "12.30", "14.15"], back: ["Wizz Air", "12.10", "14.10"], total: 15967 }
 ];
-// price = DKK for four rooms: [3 nights from Thu, 4 nights from Wed]
+// price = DKK for four rooms. stars = Booking classification. img = photo served from the hotel's own website.
 const HOTELS = [
-  { id: "d5", name: "Danubius District V", area: "Sas utca 24 · 5. distrikt", score: "8,8", loc: "9,8", price: { thu: 15095, wed: 18869 }, food: true, cancel: true, tag: "Vores valg",
+  { id: "d5", name: "Danubius District V", stars: 3, web: "https://www.danubiushotels.com/en/our-hotels-budapest/danubius-district-v", img: "https://www.danubiushotels.com/w/accomms/0_1000/0/any/Large-DH_District_V_kulso_1-maxi4276.jpg", alt: "Hotellets facade", area: "Sas utca 24 · 5. distrikt", score: "8,8", loc: "9,8", price: { thu: 15095, wed: 18869 }, food: true, cancel: true, tag: "Vores valg",
     text: "Fire minutters gang fra basilikaen. Morgenmad er med, og I kan afbestille gratis helt frem til ankomstdagen.", slug: "h2-budapest", q: "Danubius Hotel District V, Sas utca 24, Budapest" },
-  { id: "me", name: "Medos", area: "Jókai tér 9 · 6. distrikt", score: "8,6", loc: "9,5", price: { thu: 9869, wed: 12988 }, food: true, cancel: false, tag: "Billigst",
+  { id: "me", name: "Medos", stars: 3, web: "https://medoshotel.hu/en/", img: "https://medoshotel.hu/wp-content/uploads/2026/09/comfort-twin-2.jpg", alt: "Comfort-værelse", area: "Jókai tér 9 · 6. distrikt", score: "8,6", loc: "9,5", price: { thu: 9869, wed: 12988 }, food: true, cancel: false, tag: "Billigst",
     text: "Tæt på metroen ved Oktogon og gåafstand til barerne. Enkelt hotel, men morgenmaden er med.", slug: "medosz", q: "Medos Hotel, Jókai tér 9, Budapest" },
-  { id: "re", name: "12 Revay", area: "Révay utca 12 · 6. distrikt", score: "8,9", loc: "9,7", price: { thu: 14231, wed: 18305 }, food: false, cancel: false,
+  { id: "re", name: "12 Revay", stars: 3, web: "https://12revay.accenthotels.com/en", img: "https://12revay.accenthotels.com/media/cache/heroSlideImage/uploads/12Revay/1920x1280%20-%20Slider%20desktop/Accent_12Revay_1920x1280_008.jpg", alt: "Hotellets facade", area: "Révay utca 12 · 6. distrikt", score: "8,9", loc: "9,7", price: { thu: 14231, wed: 18305 }, food: false, cancel: false,
     text: "I en sidegade ved basilikaen. Prisen er uden morgenmad og uden ret til afbestilling.", slug: "12-revay", q: "12 Revay Hotel, Révay utca 12, Budapest" },
-  { id: "an", name: "Three Corners Anna", area: "Gyulai Pál utca 14 · 8. distrikt", score: "9,2", loc: null, price: { thu: 15520, wed: 19009 }, food: false, cancel: true,
+  { id: "an", name: "Three Corners Anna", stars: 3, web: "https://threecorners.com/budapest/hotel-anna/", img: "https://threecorners.com/wp-content/uploads/2022/12/Anna-Hotel-45_Executive-room-scaled.jpg", alt: "Executive-værelse", area: "Gyulai Pál utca 14 · 8. distrikt", score: "9,2", loc: null, price: { thu: 15520, wed: 19009 }, food: false, cancel: true,
     text: "Roligere gade, stadig tæt på det jødiske kvarter. Gratis afbestilling, men prisen er uden morgenmad.", slug: "the-three-corners-anna", q: "Three Corners Hotel Anna, Gyulai Pál utca 14, Budapest" },
-  { id: "ma", name: "Mera", area: "6. distrikt", score: "9,3", loc: "9,6", price: { thu: 17142, wed: 21903 }, food: true, cancel: false, tag: "Højeste score",
-    text: "Det bedst bedømte af de fem, med terrasse og morgenmad. Også det dyreste.", slug: "mera", q: "Mera Hotel, Budapest" }
+  { id: "ma", name: "Mera", stars: 4, web: "https://merahotel.hu/?lang=en", img: "https://merahotel.hu/wp-content/uploads/2021/09/Standard-szoba-960x720.jpg", alt: "Superior-værelse", area: "Bajcsy-Zsilinszky út 31 · 6. distrikt", score: "9,3", loc: "9,6", price: { thu: 17142, wed: 21903 }, food: true, cancel: false, tag: "Højeste score",
+    text: "Det bedst bedømte af de fem, med terrasse og morgenmad. Også det dyreste.", slug: "mera", q: "Mera Hotel, Bajcsy-Zsilinszky út 31, Budapest" }
 ];
 const CATS = { bad: "Bade", mad: "Mad og vin", hist: "Historie", akt: "Aktivt og skævt", by: "Byen og udsigt" };
 // slots: day+part (m = morning, a = afternoon, e = evening). late = works after 21. h = hours incl. short walk.

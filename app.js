@@ -17,18 +17,19 @@ function renderTrip() {
   $("trips").innerHTML = TRIPS.map(t => `<button class="trip" data-trip="${t.id}" ${pressed(t.id === st.trip)}><img src="${t.img}" alt=""><span class="body"><span class="tag">${t.tag}</span><span class="t">${t.title}</span><span>${t.date} · ${t.nights} nætter</span><span>${t.text}</span><span class="price">fra ${kr(from(t))}</span><small>pr. person for fly og ${hotel.name}</small></span></button>`).join("");
   const diff = from(TRIPS[1]) - from(TRIPS[0]);
   $("compare").textContent = diff > 0 ? `Onsdag giver en nat mere og er alligevel ${kr(diff)} billigere pr. person, fordi morgenflyet på helligdagen er dyrt.` : `Onsdag giver en nat mere og koster ${kr(-diff)} ekstra pr. person.`;
-  $("flights").innerHTML = FLIGHTS.filter(f => f.trip === st.trip).map(f => `<button class="flight" data-flight="${f.id}" ${pressed(f.id === st.flight)}><span><small>Ud ${f.trip === "wed" ? "onsdag" : "torsdag"}</small><b>${f.out[1]}–${f.out[2]}</b>${f.out[0]}</span><span><small>Hjem søndag</small><b>${f.back[1]}–${f.back[2]}</b>${f.back[0]}</span><span class="fp"><b>${kr(f.total / 4)}</b>${f.note ? `<i>${f.note}</i>` : ""}</span></button>`).join("");
+  const leg = (day, [airline, dep, arr]) => `<span class="leg"><b>${day} ${dep}–${arr}</b> ${airline}</span>`;
+  $("flights").innerHTML = FLIGHTS.filter(f => f.trip === st.trip).map(f => `<button class="flight" data-flight="${f.id}" ${pressed(f.id === st.flight)}>${leg(f.trip === "wed" ? "Ons" : "Tor", f.out)}${leg("Søn", f.back)}<i>${f.note || ""}</i><b class="fp">${kr(f.total / 4)}</b></button>`).join("");
   const iso = TRIPS.find(t => t.id === st.trip).iso;
   $("momondo").href = `https://www.momondo.dk/flight-search/CPH-BUD/${iso}/2027-05-09/4adults?sort=price_a&fs=stops%3D0%3Bcfc%3D1`;
 }
 
 function renderHotels() {
   const t = TRIPS.find(x => x.id === st.trip);
-  $("hotels").innerHTML = HOTELS.map(h => `<article class="hotelcard" data-on="${h.id === st.hotel}"><div class="hh"><h3>${h.name}</h3>${h.tag ? `<span class="tag">${h.tag}</span>` : ""}</div><p class="fine">${h.area}</p><p>${h.text}</p>
-    <ul class="facts"><li><b>${h.score}</b> på Booking</li><li class="${h.food ? "yes" : "no"}">${h.food ? "Morgenmad med" : "Uden morgenmad"}</li><li class="${h.cancel ? "yes" : "no"}">${h.cancel ? "Gratis afbestilling" : "Kan ikke refunderes"}</li></ul>
+  $("hotels").innerHTML = HOTELS.map(h => `<article class="hotelcard" data-on="${h.id === st.hotel}"><div class="photo"><img src="${h.img}" alt="${h.name}: ${h.alt}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></div><div class="hh"><h3>${h.name}</h3>${h.tag ? `<span class="tag">${h.tag}</span>` : ""}</div><p class="fine">${h.area}</p><p>${h.text}</p>
+    <ul class="facts"><li><span role="img" aria-label="${h.stars} ud af 5 stjerner"><span class="star">★</span> <b>${h.stars}/5</b></span> · <b>${h.score}</b> på Booking</li><li class="${h.food ? "yes" : "no"}">${h.food ? "Morgenmad med" : "Uden morgenmad"}</li><li class="${h.cancel ? "yes" : "no"}">${h.cancel ? "Gratis afbestilling" : "Kan ikke refunderes"}</li></ul>
     <p class="price">${kr(h.price[st.trip] / 4)}</p><p class="fine">pr. person for ${t.nights} nætter · ${kr(h.price[st.trip] / 4 / t.nights)} pr. nat</p>
     <button class="pick" data-hotel="${h.id}" ${pressed(h.id === st.hotel)}>${h.id === st.hotel ? "Valgt" : "Vælg hotel"}</button>
-    <p class="links">${link(`https://www.booking.com/hotel/hu/${h.slug}.da.html?checkin=${t.iso}&checkout=2027-05-09&group_adults=4&no_rooms=4&selected_currency=DKK`, "Se på Booking")} ${link("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(h.q), "Kort")}</p></article>`).join("");
+    <p class="links">${link(`https://www.booking.com/hotel/hu/${h.slug}.da.html?checkin=${t.iso}&checkout=2027-05-09&group_adults=4&no_rooms=4&selected_currency=DKK`, "Booking")} ${link("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(h.q), "Kort")} ${link(h.web, "Web")}</p></article>`).join("");
 }
 
 const choice = a => `<div class="choice" role="group" aria-label="${a.name}">${[[2, "Med"], [1, "Måske"], [0, "Nej"]].map(([v, l]) => `<button data-act="${a.id}" data-v="${v}" ${pressed(st.act[a.id] === v)}>${l}</button>`).join("")}</div>`;
