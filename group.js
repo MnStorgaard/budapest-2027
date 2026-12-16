@@ -41,7 +41,7 @@ async function act(fn, args, done) {
   await refresh(); if (done) toast(done); return true;
 }
 async function setReady(v) {
-  if (v && (!st.flight || !st.hotel)) { toast("Vælg først en favorit til " + [st.flight ? "" : "fly", st.hotel ? "" : "hotel"].filter(Boolean).join(" og ") + "."); document.getElementById(st.flight ? "hotel" : "rejse").scrollIntoView(); return; }
+  if (v && (!st.flight || !st.hotel)) { toast("Vælg først en favorit til " + [st.flight ? "" : "fly", st.hotel ? "" : "overnatning"].filter(Boolean).join(" og ") + "."); document.getElementById(st.flight ? "hotel" : "rejse").scrollIntoView(); return; }
   clearTimeout(saveTimer);
   if (await act("save_plan", { p_plan: planOf(st, grp.props), p_ready: v }, v ? "Din plan er sendt til gruppen." : "Du kan rette dine valg igen.")) setView(v ? "ours" : "mine");
 }
@@ -77,12 +77,12 @@ function renderOurs() {
   if (!gstate) { box.innerHTML = `<p>Henter gruppen …</p>`; document.body.classList.add("noplan"); return; }
   document.body.classList.toggle("noplan", !shared);
   if (!shared) { box.innerHTML = `<p class="intro">Du ser den fælles plan, når du selv er klar. Så bliver ingen påvirket af, hvad de andre har valgt.</p><div class="row"><button class="cta" data-group="ready">Jeg er klar</button><button class="pick" data-view="mine">Tilbage til min plan</button></div>`; return; }
-  const c = shared, mine = myself().ballots || {}, parts = [["days", "Rejsedage", c.trip], ["flight", "Fly", c.flight], ["hotel", "Hotel", c.hotel]], ties = parts.filter(p => p[2].status === "tie");
+  const c = shared, mine = myself().ballots || {}, parts = [["days", "Rejsedage", c.trip], ["flight", "Fly", c.flight], ["hotel", "Overnatning", c.hotel]], ties = parts.filter(p => p[2].status === "tie");
   const myName = text(myself().name, 24);
   // Settle one thing at a time: the flights depend on the days
   const todo = ties.slice(0, ties[0] && ties[0][0] === "days" ? 1 : 3).map(([topic, label, r]) => {
     const wait = r.missing.filter(n => n !== myName);
-    return `<div class="tie"><h3>${label} står lige</h3><p>${r.open ? (isHost() ? "Omvalget endte også lige. Du har oprettet gruppen, så du afgør det." : "Omvalget endte også lige. Den, der oprettede gruppen, afgør det.") : "Alle vælger én af disse. Det ændrer ikke din egen plan."}</p><div class="row">${r.tied.map(id => `<button class="pick" data-tie="${r.key}" data-choice="${id}" ${pressed(mine[r.key] === id)}>${optionName(topic, id)} · ${r.count[id].length}</button>`).join("")}</div>${!r.open && wait.length ? `<p class="fine">Mangler svar fra ${esc(names(wait))}.</p>` : ""}${isHost() ? `<p class="fine">Afgør det selv: ${r.tied.map(id => `<button class="textbtn" data-decide="${r.key}" data-choice="${id}">${optionName(topic, id)}</button>`).join("")}</p>` : ""}</div>`;
+    return `<div class="tie"><h3>${label}: I står lige</h3><p>${r.open ? (isHost() ? "Omvalget endte også lige. Du har oprettet gruppen, så du afgør det." : "Omvalget endte også lige. Den, der oprettede gruppen, afgør det.") : "Alle vælger én af disse. Det ændrer ikke din egen plan."}</p><div class="row">${r.tied.map(id => `<button class="pick" data-tie="${r.key}" data-choice="${id}" ${pressed(mine[r.key] === id)}>${optionName(topic, id)} · ${r.count[id].length}</button>`).join("")}</div>${!r.open && wait.length ? `<p class="fine">Mangler svar fra ${esc(names(wait))}.</p>` : ""}${isHost() ? `<p class="fine">Afgør det selv: ${r.tied.map(id => `<button class="textbtn" data-decide="${r.key}" data-choice="${id}">${optionName(topic, id)}</button>`).join("")}</p>` : ""}</div>`;
   }).join("");
   box.innerHTML = `<p class="intro">${c.everyone ? (ties.length ? "Alle er klar. Der mangler kun jeres omvalg." : "Alle er klar, og planen går op.") : `Foreløbig plan. Vi mangler ${esc(names(c.waiting))}.`}</p>${todo}
     <div class="decisions">${parts.map(([topic, label, r]) => { const [t, k] = STATUS[r.status]; return `<article class="decision"><p class="meta"><b>${label}</b><span class="state ${k}">${t}</span></p><h3>${optionName(topic, r.winner)}</h3>${["tie", "early", "none"].includes(r.status) ? `<p class="fine">Vist foreløbig, fordi det er billigst.</p>` : ""}<ul>${r.list.filter(o => o.pts).map(o => `<li><span>${optionName(topic, o.id)}<small>${o.who.map(w => esc(w.name) + (w.p === 1 ? " (2. prioritet)" : "")).join(", ")}</small></span><b>${o.pts}</b></li>`).join("")}</ul>${r.status === "host" && isHost() ? `<button class="textbtn" data-decide="${r.key}" data-choice="">Fortryd afgørelsen</button>` : ""}</article>`; }).join("")}</div>`;

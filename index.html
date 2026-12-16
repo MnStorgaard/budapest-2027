@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Budapest · Fire ved Donau</title>
 <meta name="description" content="Rejseplanlægger for fire venner i Budapest, maj 2027">
-<link rel="stylesheet" href="style.css?v=ea1c1ead">
+<link rel="stylesheet" href="style.css?v=1c7a6baf">
 </head>
 <body>
 <header class="hero">
-  <nav><strong>Ved Donau</strong><a href="#rejse">Rejse</a><a href="#hotel">Hotel</a><a href="#valg">Oplevelser</a><a href="#plan">Jeres plan</a></nav>
+  <nav><strong>Ved Donau</strong><a href="#rejse">Rejse</a><a href="#hotel">Overnatning</a><a href="#valg">Oplevelser</a><a href="#plan">Jeres plan</a></nav>
   <div class="herotext">
     <p class="eyebrow">Maj 2027 · Kristi himmelfart</p>
     <h1>Budapest</h1>
@@ -33,9 +33,11 @@
 </section>
 <section id="hotel" class="sand">
   <h2>Fire værelser <em>i Pest</em></h2>
-  <p class="intro">Et værelse til hver. Vælg en favorit og en 2. prioritet. Priserne gælder jeres datoer og er set på Booking 16. december 2026.</p>
+  <div class="segment" role="group" aria-label="Type af overnatning"><button data-stay="flat" aria-pressed="true">Airbnb</button><button data-stay="hotel" aria-pressed="false">Hotel</button></div>
+  <p class="intro"><span id="stayintro"></span> Vælg en favorit og en 2. prioritet, gerne på tværs af Airbnb og hotel.</p>
+  <p class="stayaway" id="stayaway" hidden></p>
   <div class="hotels" id="hotels"></div>
-  <p class="fine">Nogle priser kræver gratis login på Booking. Danubius er også set til 14.918 kr. for fire nætter, hvis I betaler på forhånd og kun kan få en del af pengene tilbage.</p>
+  <p class="fine" id="staynote"></p>
 </section>
 <section id="valg">
   <h2>Hvad vil I <em>opleve?</em></h2>
@@ -81,7 +83,7 @@
   </div>
 </section>
 </main>
-<footer><p><b>Om tallene.</b> Fly er set på Momondo og hoteller på Booking 16. december 2026. De ændrer sig løbende. Forint er omregnet med ca. 1,93 kr. pr. 100. Åbningstider er fra 2026 og skal tjekkes igen i april 2027.</p><p>Hotelbillederne vises fra hotellernes egne hjemmesider. De øvrige billeder er AI-genererede stemningsbilleder.</p></footer>
+<footer><p><b>Om tallene.</b> Fly er set på Momondo, lejligheder på Airbnb og hoteller på Booking 16. december 2026. De ændrer sig løbende. Forint er omregnet med ca. 1,93 kr. pr. 100. Åbningstider er fra 2026 og skal tjekkes igen i april 2027.</p><p>Billeder af hoteller og lejligheder vises fra hotellernes hjemmesider og Airbnb. De øvrige billeder er AI-genererede stemningsbilleder.</p></footer>
 <dialog id="dialog" aria-labelledby="dialogtitle"><form id="ownform"><h3 id="dialogtitle">Ny aktivitet</h3>
   <div class="two"><label>Dag<select name="day"></select></label><label>Periode<select name="part"><option value="m">Morgen</option><option value="a">Middag</option><option value="e">Aften</option></select></label></div>
   <label>Titel<input name="title" maxlength="60" required autocomplete="off"></label>
@@ -91,6 +93,6 @@
 <div class="bar"><div><b id="barprice"></b><span id="barinfo"></span></div><a class="cta" id="seeplan" href="#plan">Se plan</a><div class="switch" id="switch" role="group" aria-label="Skift plan" hidden><button data-view="mine" aria-pressed="true">Min plan</button><button data-view="ours" aria-pressed="false">Vores plan</button></div></div>
 <div id="toast" role="status" hidden></div>
 <dialog id="groupdialog" aria-labelledby="grouptitle"></dialog>
-<script src="data.js?v=0b240669"></script><script src="planner.js?v=882bf1e6"></script><script src="votes.js?v=e9d5e521"></script><script src="app.js?v=9d42c857"></script><script src="group.js?v=09db5c96"></script>
+<script src="data.js?v=e889e8d9"></script><script src="planner.js?v=c8346d7b"></script><script src="votes.js?v=e9d5e521"></script><script src="app.js?v=3a0abc1e"></script><script src="group.js?v=77fec7b4"></script>
 </body>
 </html>

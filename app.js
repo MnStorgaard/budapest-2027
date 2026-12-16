@@ -25,13 +25,24 @@ function renderTrip() {
   $("momondo").href = `https://www.momondo.dk/flight-search/CPH-BUD/${iso}/2027-05-09/4adults?sort=price_a&fs=stops%3D0%3Bcfc%3D1`;
 }
 
+let stay = "flat"; // which kind of accommodation is on screen: "flat" (Airbnb) or "hotel"
 function renderHotels() {
-  const t = planTrip(st);
-  $("hotels").innerHTML = HOTELS.map(h => `<article class="hotelcard" data-rank="${st.hotel === h.id ? 1 : st.hotel2 === h.id ? 2 : 0}"><div class="photo"><img src="${h.img}" alt="${h.name}: ${h.alt}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></div><div class="hh"><h3>${h.name}</h3>${h.tag ? `<span class="tag">${h.tag}</span>` : ""}</div><p class="fine">${h.area}</p><p>${h.text}</p>
+  const t = planTrip(st), flats = stay === "flat", pic = (src, alt) => `<div class="photo"><img src="${src}" alt="${alt}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></div>`;
+  const dates = `${t.iso}`, map = h => link("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(h.q), "Kort");
+  const price = h => `<p class="price">${kr(h.price[t.id] / 4)}</p><p class="fine">pr. person for ${t.nights} nætter · ${kr(h.price[t.id] / 4 / t.nights)} pr. nat</p><div class="prios" role="group">${prio("hotel", h.id, h.name, "Favorit", "2. prioritet")}</div>`;
+  const flat = h => `${pic(h.img, h.title)}<div class="hh"><h3>${h.title}</h3>${h.tag ? `<span class="tag">${h.tag}</span>` : ""}</div><p class="fine">${h.dist} fra Deák tér · hele lejligheden</p><p>${h.text}</p>
+    <ul class="facts"><li><span role="img" aria-label="${h.score} ud af 5 stjerner"><span class="star">★</span> <b>${h.score}/5</b></span> · ${h.reviews} omtaler</li><li class="yes">4 soveværelser, ${h.baths} bade</li><li class="${h.until ? "yes" : "no"}">${h.until ? "Gratis afbestilling til " + h.until : "Kun delvis refusion efter 24 timer"}</li></ul>
+    ${price(h)}<p class="links">${link(`https://www.airbnb.dk/rooms/${h.room}?check_in=${dates}&check_out=2027-05-09&adults=4`, "Airbnb")} ${map(h)}</p>`;
+  const hotel = h => `${pic(h.img, h.name + ": " + h.alt)}<div class="hh"><h3>${h.name}</h3>${h.tag ? `<span class="tag">${h.tag}</span>` : ""}</div><p class="fine">${h.area}</p><p>${h.text}</p>
     <ul class="facts"><li><span role="img" aria-label="${h.stars} ud af 5 stjerner"><span class="star">★</span> <b>${h.stars}/5</b></span> · <b>${h.score}</b> på Booking</li><li class="${h.food ? "yes" : "no"}">${h.food ? "Morgenmad med" : "Uden morgenmad"}</li><li class="${h.cancel ? "yes" : "no"}">${h.cancel ? "Gratis afbestilling" : "Kan ikke refunderes"}</li></ul>
-    <p class="price">${kr(h.price[t.id] / 4)}</p><p class="fine">pr. person for ${t.nights} nætter · ${kr(h.price[t.id] / 4 / t.nights)} pr. nat</p>
-    <div class="prios" role="group">${prio("hotel", h.id, h.name, "Favorit", "2. prioritet")}</div>
-    <p class="links">${link(`https://www.booking.com/hotel/hu/${h.slug}.da.html?checkin=${t.iso}&checkout=2027-05-09&group_adults=4&no_rooms=4&selected_currency=DKK`, "Booking")} ${link("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(h.q), "Kort")} ${link(h.web, "Web")}</p></article>`).join("");
+    ${price(h)}<p class="links">${link(`https://www.booking.com/hotel/hu/${h.slug}.da.html?checkin=${dates}&checkout=2027-05-09&group_adults=4&no_rooms=4&selected_currency=DKK`, "Booking")} ${map(h)} ${link(h.web, "Web")}</p>`;
+  $("hotels").innerHTML = HOTELS.filter(h => !!h.flat === flats).map(h => `<article class="hotelcard" data-rank="${st.hotel === h.id ? 1 : st.hotel2 === h.id ? 2 : 0}">${flats ? flat(h) : hotel(h)}</article>`).join("");
+  document.querySelectorAll("[data-stay]").forEach(b => b.setAttribute("aria-pressed", b.dataset.stay === stay));
+  $("stayintro").textContent = flats ? "En hel lejlighed med et soveværelse til hver. Alle ligger højst 900 meter fra Deák tér. Set på Airbnb 16. december 2026." : "Et værelse til hver. Priserne gælder jeres datoer og er set på Booking 16. december 2026.";
+  $("staynote").textContent = flats ? "Prisen er for hele lejligheden delt med fire. Budapest strammer reglerne for udlejning omkring nytår, så tjek, at annoncen stadig er aktiv, før I betaler." : "Nogle priser kræver gratis login på Booking. Danubius er også set til 14.918 kr. for fire nætter, hvis I betaler på forhånd og kun kan få en del af pengene tilbage.";
+  // A choice on the other tab should not be forgotten
+  const away = [["hotel", "Din favorit"], ["hotel2", "Din 2. prioritet"]].map(([k, l]) => [HOTELS.find(h => h.id === st[k]), l]).filter(([h]) => h && !!h.flat !== flats);
+  $("stayaway").hidden = !away.length; $("stayaway").textContent = away.map(([h, l]) => `${l} er ${h.name}`).join(", ") + ` (under ${flats ? "Hotel" : "Airbnb"}).`;
 }
 
 const choice = a => `<div class="choice" role="group" aria-label="${a.name}">${[[2, "Med"], [1, "Måske"], [0, "Nej"]].map(([v, l]) => `<button data-act="${a.id}" data-v="${v}" ${pressed(st.act[a.id] === v)}>${l}</button>`).join("")}</div>`;
@@ -85,11 +96,11 @@ function renderPlan() {
   $("foodrate").value = st.food; $("foodout").textContent = kr(st.food);
   const row = (l, v, n) => `<div class="line"><span>${l}${n ? `<small>${n}</small>` : ""}</span><b>${kr(v)}</b></div>`;
   const pick = (l, id) => `<div class="line"><span>${l}</span><a href="#${id}">Vælg ${l.toLowerCase()}</a></div>`;
-  const lacks = [p.chosen ? "" : "fly", hotel ? "" : "hotel"].filter(Boolean).join(" og ");
-  $("ticket").innerHTML = `<p class="route">CPH → BUD</p>${p.chosen ? row("Fly", b.flight, p.fl.out[0] + (p.fl.back[0] !== p.fl.out[0] ? " / " + p.fl.back[0] : "")) : pick("Fly", "rejse")}${hotel ? row("Hotel", b.hotel, hotel.name + ", " + p.trip.nights + " nætter") : pick("Hotel", "hotel")}${row("Oplevelser i planen", b.acts, b.unknown.length ? "Uden " + b.unknown.map(a => a.name).join(", ") : "")}${row("Mad og drikke", b.food, "Skøn")}${row("Lufthavnsbus", b.bus, "Tur/retur")}<div class="total"><span>Pr. person${lacks ? `<small>Uden ${lacks}</small>` : ""}</span><b>${kr(b.total)}</b></div><p class="fine">${ours ? "Maden er gennemsnittet af jeres budgetter. " : ""}For alle fire: ${kr(b.total * 4)} Uden bybilletter, indtjekket bagage og sædevalg.</p>`;
-  $("barprice").textContent = lacks === "fly og hotel" && !acts.length ? (grp ? "Min plan er tom" : "Din plan er tom") : kr(b.total); $("barinfo").textContent = lacks === "fly og hotel" && !acts.length ? "" : ` pr. person${lacks ? " uden " + lacks : ""} · ${n}`;
+  const lacks = [p.chosen ? "" : "fly", hotel ? "" : "overnatning"].filter(Boolean).join(" og ");
+  $("ticket").innerHTML = `<p class="route">CPH → BUD</p>${p.chosen ? row("Fly", b.flight, p.fl.out[0] + (p.fl.back[0] !== p.fl.out[0] ? " / " + p.fl.back[0] : "")) : pick("Fly", "rejse")}${hotel ? row("Overnatning", b.hotel, hotel.name + ", " + p.trip.nights + " nætter") : pick("Overnatning", "hotel")}${row("Oplevelser i planen", b.acts, b.unknown.length ? "Uden " + b.unknown.map(a => a.name).join(", ") : "")}${row("Mad og drikke", b.food, "Skøn")}${row("Lufthavnsbus", b.bus, "Tur/retur")}<div class="total"><span>Pr. person${lacks ? `<small>Uden ${lacks}</small>` : ""}</span><b>${kr(b.total)}</b></div><p class="fine">${ours ? "Maden er gennemsnittet af jeres budgetter. " : ""}For alle fire: ${kr(b.total * 4)} Uden bybilletter, indtjekket bagage og sædevalg.</p>`;
+  $("barprice").textContent = lacks === "fly og overnatning" && !acts.length ? (grp ? "Min plan er tom" : "Din plan er tom") : kr(b.total); $("barinfo").textContent = lacks === "fly og overnatning" && !acts.length ? "" : ` pr. person${lacks ? " uden " + lacks : ""} · ${n}`;
   // To-do list
-  const todo = [...(p.chosen ? [["Nu", "fly", `Fly: ${p.fl.out[0]}${p.fl.back[0] !== p.fl.out[0] ? " ud og " + p.fl.back[0] + " hjem" : " begge veje"}, ${kr(p.fl.total)} for fire`]] : []), ...(hotel ? [["Nu", "hotel-" + hotel.id, `Hotel: fire værelser på ${hotel.name}${hotel.cancel ? " (gratis afbestilling)" : " (kan ikke refunderes)"}`]] : []),
+  const todo = [...(p.chosen ? [["Nu", "fly", `Fly: ${p.fl.out[0]}${p.fl.back[0] !== p.fl.out[0] ? " ud og " + p.fl.back[0] + " hjem" : " begge veje"}, ${kr(p.fl.total)} for fire`]] : []), ...(hotel ? [["Nu", "hotel-" + hotel.id, hotel.flat ? `${hotel.name}: hele lejligheden, ${kr(hotel.price[p.trip.id])} for fire${hotel.until ? ` (gratis afbestilling til ${hotel.until})` : " (kun delvis refusion)"}` : `Hotel: fire værelser på ${hotel.name}${hotel.cancel ? " (gratis afbestilling)" : " (kan ikke refunderes)"}`]] : []),
     ...acts.filter(a => a.book).map(a => [a.book[0], a.id, a.book[1]]), ...Object.entries(p.dinners).filter(([, f]) => f.book).map(([d, f]) => ["3–4 uger før", f.id, `Bord til fire: ${f.name}, ${DAYN[d].toLowerCase()} maj`]), ["April", "hours", "Tjek åbningstider igen for alt i planen"]];
   const order = ["Nu", "Start af april", "April", "4–6 uger før", "3–4 uger før", "2–3 uger før", "2 uger før", "1 uge før"];
   const done = new Set((store.get("done") || "").split(","));
@@ -106,9 +117,10 @@ document.addEventListener("click", e => {
   if (locked(d, b)) return; if (isGroupButton(d)) { groupClick(b, d); return; }
   if (d.trip) { st.trip = d.trip; renderTrip(); renderHotels(); renderPlan(); refocus(`[data-trip=${d.trip}]`); }
   else if (d.prio) { prioritise(st, d.prio, d.id, +d.n); renderTrip(); renderHotels(); renderPlan(); refocus(`[data-prio=${d.prio}][data-id=${d.id}][data-n="${d.n}"]`); }
-  else if (d.preset !== undefined) { if (edited(st)) { $("confirmtext").textContent = st.pre ? "Du har ændret i forslaget. Fjerner du det nu, forsvinder dine ændringer også." : "Du har allerede valgt noget selv. Vores forslag overskriver dine valg af fly, hotel, oplevelser og mad."; $("overwrite").textContent = st.pre ? "Fjern alt" : "Overskriv mine valg"; $("confirm").showModal(); } else togglePreset(); }
+  else if (d.preset !== undefined) { if (edited(st)) { $("confirmtext").textContent = st.pre ? "Du har ændret i forslaget. Fjerner du det nu, forsvinder dine ændringer også." : "Du har allerede valgt noget selv. Vores forslag overskriver dine valg af fly, overnatning, oplevelser og mad."; $("overwrite").textContent = st.pre ? "Fjern alt" : "Overskriv mine valg"; $("confirm").showModal(); } else togglePreset(); }
   else if (b.id === "overwrite") { $("confirm").close(); togglePreset(); }
   else if (b.id === "keepmine") $("confirm").close();
+  else if (d.stay) { stay = d.stay; renderHotels(); }
   else if (d.filter) { filter = d.filter; renderActs(); refocus(`[data-filter=${d.filter}]`); }
   else if (d.act) {
     const v = st.act[d.act] === +d.v ? 3 : +d.v; st.act[d.act] = v; // pressing the same answer again clears it

@@ -154,7 +154,7 @@ function budget(st, plan) {
 
 const blank = () => ({ trip: "wed", flight: null, flight2: null, hotel: null, hotel2: null, food: 400, pre: false, pins: {}, own: [], act: Object.fromEntries([...ACTS, ...FOOD].map(a => [a.id, 3])) });
 // Our suggested answers. Things we do not suggest stay unanswered.
-const preset = () => ({ ...blank(), pre: true, flight: "w1", flight2: "w4", hotel: "d5", hotel2: "me", act: Object.fromEntries([...ACTS, ...FOOD].map(a => [a.id, a.s || 3])) });
+const preset = () => ({ ...blank(), pre: true, flight: "w1", flight2: "w4", hotel: "ed", hotel2: "d5", act: Object.fromEntries([...ACTS, ...FOOD].map(a => [a.id, a.s || 3])) });
 // Has the user changed anything that switching suggestions on or off would overwrite? Own activities are always kept.
 function edited(st) {
   const base = st.pre ? preset() : blank();

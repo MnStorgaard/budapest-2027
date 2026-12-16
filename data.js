@@ -35,6 +35,22 @@ const HOTELS = [
   { id: "ma", name: "Mera", stars: 4, web: "https://merahotel.hu/?lang=en", img: "https://merahotel.hu/wp-content/uploads/2021/09/Standard-szoba-960x720.jpg", alt: "Superior-værelse", area: "Bajcsy-Zsilinszky út 31 · 6. distrikt", score: "9,3", loc: "9,6", price: { thu: 17142, wed: 21903 }, food: true, cancel: false, tag: "Højeste score",
     text: "Det bedst bedømte af de seks, med terrasse og morgenmad. Også det dyreste.", slug: "mera", q: "Mera Hotel, Bajcsy-Zsilinszky út 31, Budapest" }
 ];
+// Airbnb flats with four bedrooms, at most 0.9 km from Deák tér, price for the whole flat. until = free cancellation until (wed trip).
+// They share one list with the hotels, so votes and budgets work across both.
+HOTELS.push(
+  { id: "ed", flat: true, room: "14023335", name: "Airbnb ved Szimpla", title: "Ved Szimpla Kert", score: "4,92", reviews: 265, baths: 4, price: { wed: 10040, thu: 8276 }, until: "", dist: "0,7 km", img: "https://a0.muscache.com/im/pictures/50fb17e2-87a9-49e2-a4b0-a1f475d99891.jpg?im_w=720", q: "47.49813,19.06298", tag: "Vores valg",
+    text: "Eget bad til hver og få skridt til ruinbarerne. Den laveste pris af de seks, og karakteren holder efter 265 omtaler." },
+  { id: "mq", flat: true, room: "1729544530560929308", name: "Airbnb ved Madách tér", title: "Ved Madách tér", score: "5,0", reviews: 8, baths: 2, price: { wed: 12535, thu: 9857 }, until: "4. maj", dist: "0,2 km", img: "https://a0.muscache.com/im/pictures/hosting/Hosting-1729544530560929308/original/245f4e49-103e-4f09-8dec-d465db7c3d70.jpeg?im_w=720", q: "47.49836,19.05592", tag: "Mest centralt",
+    text: "Bussen fra lufthavnen stopper næsten ved døren. Topkarakter, men kun otte omtaler endnu." },
+  { id: "kl", flat: true, room: "2317415", name: "Airbnb ved Klauzál tér", title: "Ved Klauzál tér", score: "4,87", reviews: 278, baths: 4, price: { wed: 13054, thu: 10723 }, until: "5. april", dist: "0,9 km", img: "https://a0.muscache.com/im/pictures/371a1395-6d23-4815-a403-e97054d403a2.jpg?im_w=720", q: "47.49822,19.06583", tag: "",
+    text: "Eget bad til hvert værelse og en balkon mod parken i det jødiske kvarter. Solidt afprøvet." },
+  { id: "go", flat: true, room: "1567617600587743837", name: "Airbnb på Király utca", title: "På Király utca", score: "4,86", reviews: 28, baths: 2, price: { wed: 15452, thu: 13385 }, until: "4. maj", dist: "0,7 km", img: "https://a0.muscache.com/im/pictures/hosting/Hosting-1567617600587743837/original/c4014d4b-aa7c-47a8-a309-408efdc2a78f.jpeg?im_w=720", q: "47.5014,19.0621", tag: "",
+    text: "To etager med privat terrasse og to køkkener, fem minutter fra Operaen. Vender mod gården, så der er ro." },
+  { id: "a5", flat: true, room: "32312134", name: "Airbnb Area 51", title: "Area 51", score: "4,88", reviews: 229, baths: 4, price: { wed: 17700, thu: 14160 }, until: "5. april", dist: "0,9 km", img: "https://a0.muscache.com/im/pictures/21247d7b-91fe-47b8-b0f8-5cb0d2b68778.jpg?im_w=720", q: "47.501,19.0649", tag: "",
+    text: "Rå, moderne stil med gulvvarme og eget bad til hvert værelse. Midt mellem barer og natsporvogn." },
+  { id: "ba", flat: true, room: "1700862245501785596", name: "Airbnb ved Basilikaen", title: "Udsigt til Basilikaen", score: "5,0", reviews: 13, baths: 3, price: { wed: 19088, thu: 15433 }, until: "5. april", dist: "0,4 km", img: "https://a0.muscache.com/im/pictures/hosting/Hosting-1700862245501785596/original/7ce626d8-cd77-4f80-af6f-d52ac98472d7.jpeg?im_w=720", q: "47.5006,19.0507", tag: "Mest luksus",
+    text: "Ny luksuslejlighed med balkon mod basilikaen. Ingen fester: lejligheden har støjmåler." }
+);
 const CATS = { bad: "Bade", mad: "Mad og vin", hist: "Historie", akt: "Aktivt og skævt", by: "Byen og udsigt" };
 // slots: day+part (m = morning, a = afternoon, e = evening). late = works after 21. h = hours incl. short walk.
 const days = (ds, ps) => ds.flatMap(d => [...ps].map(p => d + "-" + p));
