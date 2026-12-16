@@ -48,16 +48,24 @@ const renderFood = () => $("food").innerHTML = FOOD.map(f => `<article class="ca
 
 const esc = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 // One draggable box. Own activities contain user text, so everything is escaped.
-const box = a => `<div class="box ${a.nights ? "dinner" : a.cat}" data-box="${a.id}" tabindex="0" role="group" aria-label="${esc(a.name)}" aria-describedby="draghelp"><span class="grip" aria-hidden="true"></span><span class="bt"><b>${esc(a.name)}</b>${a.own ? (a.note ? `<i>${esc(a.note)}</i>` : "") : `<small>${a.nights ? "Aftensmad" : a.id === "rnat" ? "Fra kl. 22" : CATS[a.cat]}${st.act[a.id] === 1 ? " · måske" : ""}</small>`}</span>${a.own ? `<button class="mini" data-edit="${a.id}" aria-label="Ret ${esc(a.name)}">Ret</button>` : ""}<button class="mini x" data-drop="${a.id}" aria-label="Fjern ${esc(a.name)} fra planen">×</button></div>`;
+const box = a => {
+  const s = shown(), ours = view === "ours", v = ours && s.votes[a.id], can = !ours || isHost();
+  const about = v ? `<small>${v.pts} point · ${esc(names([...v.yes, ...v.maybe]))}</small>${a.note ? `<i>${esc(a.note)}</i>` : ""}${v.no.length ? `<small class="nay">Nej fra ${esc(names(v.no))}</small>` : ""}`
+    : a.own ? (a.note ? `<i>${esc(a.note)}</i>` : "") : `<small>${a.nights ? "Aftensmad" : a.id === "rnat" ? "Fra kl. 22" : CATS[a.cat]}${s.act[a.id] === 1 ? " · måske" : ""}</small>`;
+  return `<div class="box ${a.nights ? "dinner" : a.cat} ${can ? "" : "fixed"}" data-box="${a.id}" ${can ? `tabindex="0" aria-describedby="draghelp"` : ""} role="group" aria-label="${esc(a.name)}"><span class="grip" aria-hidden="true"></span><span class="bt"><b>${esc(a.name)}</b>${about}</span>${!ours && a.own ? `<button class="mini" data-edit="${a.id}" aria-label="Ret ${esc(a.name)}">Ret</button>` : ""}${ours ? "" : `<button class="mini x" data-drop="${a.id}" aria-label="Fjern ${esc(a.name)} fra planen">×</button>`}</div>`;
+};
 function renderPlan() {
+  const st = shown(), ours = view === "ours"; if (ours && !shared) return;
   const p = makePlan(st), b = budget(st, p), hotel = HOTELS.find(h => h.id === st.hotel), acts = Object.values(p.slots).flatMap(s => s.acts);
   const leave = clock(hrs(p.fl.back[1]) - 2.67);
   const n = acts.length === 1 ? "1 aktivitet" : acts.length + " aktiviteter", empty = !Object.values(p.slots).some(s => s.items.length);
   $("planintro").textContent = [p.trip.date, hotel ? hotel.name : "", n].filter(Boolean).join(" · ");
-  $("emptyplan").hidden = !empty;
-  $("presetbtn").textContent = st.pre ? "Fjern forvalgte" : "Vis forvalgte"; $("presetbtn").setAttribute("aria-pressed", st.pre);
-  $("presettext").textContent = st.pre ? "Du ser vores forslag. Ret det, du er uenig i." : "Du starter på en frisk. Vil du hellere rette i et færdigt forslag, så vis vores forvalgte.";
-  $("warn").innerHTML = p.missed.length ? `<div class="warn"><b>Det her er der ikke plads til:</b><ul>${p.missed.map(m => `<li><b>${m.a.name}.</b> ${m.why}.</li>`).join("")}</ul></div>` : "";
+  $("emptyplan").hidden = !empty || ours;
+  $("plantitle").innerHTML = ours ? "Vores <em>plan</em>" : grp ? "Min <em>plan</em>" : "Jeres <em>plan</em>";
+  $("draghelp").hidden = ours && !isHost();
+  if (!ours) { $("presetbtn").textContent = st.pre ? "Fjern forvalgte" : "Vis forvalgte"; $("presetbtn").setAttribute("aria-pressed", st.pre);
+  $("presettext").textContent = st.pre ? "Du ser vores forslag. Ret det, du er uenig i." : "Du starter på en frisk. Vil du hellere rette i et færdigt forslag, så vis vores forvalgte."; }
+  $("warn").innerHTML = p.missed.length && !ours ? `<div class="warn"><b>Det her er der ikke plads til:</b><ul>${p.missed.map(m => `<li><b>${m.a.name}.</b> ${m.why}.</li>`).join("")}</ul></div>` : "";
   const zones = (d, part) => {
     const k = d + "-" + part, s = p.slots[k]; if (!s) return "";
     return `<div class="zone" data-slot="${k}"><h4>${PARTN[part]}${s.tight ? ` <em>Tæt program</em>` : ""}</h4>${s.items.map(box).join("") || `<p class="empty">Fri tid</p>`}</div>`;
@@ -71,15 +79,15 @@ function renderPlan() {
       : home ? html.m + (closed(d + "-a") ? "" : html.a) + home + (closed(d + "-a") ? html.a : "") + html.e : html.m + html.a + html.e;
     return `<article class="day"><h3>${DAYN[d]} maj</h3>${body}</article>`;
   }).join("");
-  const bench = [...p.missed.filter(m => !m.a.nights).map(m => m.a), ...p.reserve];
+  const bench = [...p.missed.filter(m => ours || !m.a.nights).map(m => m.a), ...p.reserve];
   $("bench").innerHTML = `<h3>Reservebænk</h3>${bench.map(box).join("") || `<p class="empty">Træk noget herned, hvis I er i tvivl.</p>`}`;
-  $("auto").hidden = !p.manual;
+  $("auto").hidden = !p.manual || ours && !isHost(); $("foodrate").disabled = ours;
   $("foodrate").value = st.food; $("foodout").textContent = kr(st.food);
   const row = (l, v, n) => `<div class="line"><span>${l}${n ? `<small>${n}</small>` : ""}</span><b>${kr(v)}</b></div>`;
   const pick = (l, id) => `<div class="line"><span>${l}</span><a href="#${id}">Vælg ${l.toLowerCase()}</a></div>`;
   const lacks = [p.chosen ? "" : "fly", hotel ? "" : "hotel"].filter(Boolean).join(" og ");
-  $("ticket").innerHTML = `<p class="route">CPH → BUD</p>${p.chosen ? row("Fly", b.flight, p.fl.out[0] + (p.fl.back[0] !== p.fl.out[0] ? " / " + p.fl.back[0] : "")) : pick("Fly", "rejse")}${hotel ? row("Hotel", b.hotel, hotel.name + ", " + p.trip.nights + " nætter") : pick("Hotel", "hotel")}${row("Oplevelser i planen", b.acts, b.unknown.length ? "Uden " + b.unknown.map(a => a.name).join(", ") : "")}${row("Mad og drikke", b.food, "Skøn")}${row("Lufthavnsbus", b.bus, "Tur/retur")}<div class="total"><span>Pr. person${lacks ? `<small>Uden ${lacks}</small>` : ""}</span><b>${kr(b.total)}</b></div><p class="fine">For alle fire: ${kr(b.total * 4)} Uden bybilletter, indtjekket bagage og sædevalg.</p>`;
-  $("barprice").textContent = lacks === "fly og hotel" && !acts.length ? "Din plan er tom" : kr(b.total); $("barinfo").textContent = lacks === "fly og hotel" && !acts.length ? "" : ` pr. person${lacks ? " uden " + lacks : ""} · ${n}`;
+  $("ticket").innerHTML = `<p class="route">CPH → BUD</p>${p.chosen ? row("Fly", b.flight, p.fl.out[0] + (p.fl.back[0] !== p.fl.out[0] ? " / " + p.fl.back[0] : "")) : pick("Fly", "rejse")}${hotel ? row("Hotel", b.hotel, hotel.name + ", " + p.trip.nights + " nætter") : pick("Hotel", "hotel")}${row("Oplevelser i planen", b.acts, b.unknown.length ? "Uden " + b.unknown.map(a => a.name).join(", ") : "")}${row("Mad og drikke", b.food, "Skøn")}${row("Lufthavnsbus", b.bus, "Tur/retur")}<div class="total"><span>Pr. person${lacks ? `<small>Uden ${lacks}</small>` : ""}</span><b>${kr(b.total)}</b></div><p class="fine">${ours ? "Maden er gennemsnittet af jeres budgetter. " : ""}For alle fire: ${kr(b.total * 4)} Uden bybilletter, indtjekket bagage og sædevalg.</p>`;
+  $("barprice").textContent = lacks === "fly og hotel" && !acts.length ? (grp ? "Min plan er tom" : "Din plan er tom") : kr(b.total); $("barinfo").textContent = lacks === "fly og hotel" && !acts.length ? "" : ` pr. person${lacks ? " uden " + lacks : ""} · ${n}`;
   // To-do list
   const todo = [...(p.chosen ? [["Nu", "fly", `Fly: ${p.fl.out[0]}${p.fl.back[0] !== p.fl.out[0] ? " ud og " + p.fl.back[0] + " hjem" : " begge veje"}, ${kr(p.fl.total)} for fire`]] : []), ...(hotel ? [["Nu", "hotel-" + hotel.id, `Hotel: fire værelser på ${hotel.name}${hotel.cancel ? " (gratis afbestilling)" : " (kan ikke refunderes)"}`]] : []),
     ...acts.filter(a => a.book).map(a => [a.book[0], a.id, a.book[1]]), ...Object.entries(p.dinners).filter(([, f]) => f.book).map(([d, f]) => ["3–4 uger før", f.id, `Bord til fire: ${f.name}, ${DAYN[d].toLowerCase()} maj`]), ["April", "hours", "Tjek åbningstider igen for alt i planen"]];
@@ -87,7 +95,7 @@ function renderPlan() {
   const done = new Set((store.get("done") || "").split(","));
   $("todo").innerHTML = todo.sort((x, y) => order.indexOf(x[0]) - order.indexOf(y[0])).map(([w, id, t]) => `<li><label><input type="checkbox" data-done="${id}" ${done.has(id) ? "checked" : ""}><span><small>${w}</small>${t}</span></label></li>`).join("");
   $("sharelink").hidden = true; $("sharemsg").textContent = "";
-  store.set("plan", encode(st));
+  if (!ours) { store.set("plan", encode(st)); queueSave(); }
 }
 function all() { renderTrip(); renderHotels(); renderActs(); renderFood(); renderPlan(); }
 
@@ -95,6 +103,7 @@ function all() { renderTrip(); renderHotels(); renderActs(); renderFood(); rende
 function refocus(sel) { const el = document.querySelector(sel); if (el) el.focus({ preventScroll: true }); }
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+  if (locked(d, b)) return; if (isGroupButton(d)) { groupClick(b, d); return; }
   if (d.trip) { st.trip = d.trip; renderTrip(); renderHotels(); renderPlan(); refocus(`[data-trip=${d.trip}]`); }
   else if (d.prio) { prioritise(st, d.prio, d.id, +d.n); renderTrip(); renderHotels(); renderPlan(); refocus(`[data-prio=${d.prio}][data-id=${d.id}][data-n="${d.n}"]`); }
   else if (d.preset !== undefined) { if (edited(st)) { $("confirmtext").textContent = st.pre ? "Du har ændret i forslaget. Fjerner du det nu, forsvinder dine ændringer også." : "Du har allerede valgt noget selv. Vores forslag overskriver dine valg af fly, hotel, oplevelser og mad."; $("overwrite").textContent = st.pre ? "Fjern alt" : "Overskriv mine valg"; $("confirm").showModal(); } else togglePreset(); }
@@ -108,6 +117,7 @@ document.addEventListener("click", e => {
   }
   else if (b.id === "more") { more = true; renderActs(); }
   else if (b.id === "share") share();
+  else if (b.id === "auto" && view === "ours") saveLayout({});
   else if (b.id === "auto") { keepUndo(); for (const k in st.pins) if (k[0] !== "x") delete st.pins[k]; renderPlan(); say("Planen er lagt automatisk igen.", true); }
   else if (d.undo !== undefined) { st = decode(undo); all(); say("Fortrudt."); }
   else if (d.drop) {
@@ -127,7 +137,7 @@ document.addEventListener("change", e => {
   const d = e.target.dataset;
   if (d.done) store.set("done", [...document.querySelectorAll("[data-done]:checked")].map(x => x.dataset.done).join(","));
 });
-$("foodrate").addEventListener("input", e => { st.food = +e.target.value; renderPlan(); });
+$("foodrate").addEventListener("input", e => { if (view === "ours") return; st.food = +e.target.value; renderPlan(); });
 let undo = "";
 const keepUndo = () => { undo = encode(st); };
 const say = (text, canUndo) => { $("say").textContent = text; $("undo").hidden = !canUndo; $("presetmsg").hidden = true; };
@@ -158,16 +168,16 @@ $("ownform").addEventListener("submit", e => {
 $("dialog").addEventListener("click", e => { if (e.target === $("dialog")) $("dialog").close(); });
 
 // Drag and drop with pointer events, so it works with mouse, finger and pen
-const planEl = $("plan"), item = id => [...ACTS, ...FOOD, ...ownActs(st)].find(a => a.id === id);
+const planEl = $("plan"), item = id => [...ACTS, ...FOOD, ...(shown().extra || []), ...ownActs(shown())].find(a => a.id === id);
 let drag = null;
 function move(id, to, index) {
-  keepUndo(); const err = moveItem(st, id, to, index);
-  if (!err) renderPlan();
-  say(err ? err + "." : `${item(id).name} ligger nu ${to === "bench" ? "på reservebænken" : slotName(to)}.`, !err);
+  const ours = view === "ours"; if (!ours) keepUndo(); const err = moveItem(shown(), id, to, index);
+  if (!err) { renderPlan(); if (ours) saveLayout(shared.st.pins); }
+  say(err ? err + "." : `${item(id).name} ligger nu ${to === "bench" ? "på reservebænken" : slotName(to)}.`, !err && !ours);
   return !err;
 }
 planEl.addEventListener("pointerdown", e => {
-  const el = e.target.closest(".box"); if (!el || e.button || e.target.closest("button")) return;
+  const el = e.target.closest(".box"); if (!el || el.matches(".fixed") || e.button || e.target.closest("button")) return;
   if (e.pointerType === "touch" && !e.target.closest(".grip")) return; // a finger on the text scrolls the page
   e.preventDefault(); el.focus({ preventScroll: true });
   drag = { id: el.dataset.box, el, x: e.clientX, y: e.clientY, pid: e.pointerId };
@@ -176,7 +186,7 @@ function startDrag() {
   const r = drag.el.getBoundingClientRect(), g = drag.ghost = drag.el.cloneNode(true);
   g.classList.add("ghost-box"); g.removeAttribute("data-box"); g.style.width = r.width + "px"; drag.dx = drag.x - r.left; drag.dy = drag.y - r.top;
   document.body.append(g); drag.el.classList.add("lifted"); planEl.classList.add("dragging");
-  const p = makePlan(st), a = item(drag.id);
+  const p = makePlan(shown()), a = item(drag.id);
   planEl.querySelectorAll("[data-slot]").forEach(z => z.classList.toggle("no", z.dataset.slot === "bench" ? !!a.nights : !!p.blocked(a, z.dataset.slot)));
   drag.line = document.createElement("div"); drag.line.className = "line-in"; requestAnimationFrame(autoScroll);
 }
@@ -209,7 +219,7 @@ addEventListener("pointercancel", () => endDrag(false));
 // Keyboard: arrow keys move the focused box, Escape cancels a drag
 planEl.addEventListener("keydown", e => {
   if (!e.target.matches(".box") || !e.key.startsWith("Arrow")) return; e.preventDefault();
-  const id = e.target.dataset.box, p = makePlan(st), a = item(id), z = e.target.closest("[data-slot]").dataset.slot;
+  const id = e.target.dataset.box, p = makePlan(shown()), a = item(id), z = e.target.closest("[data-slot]").dataset.slot;
   const ks = p.trip.days.flatMap(d => [..."mae"].map(x => d + "-" + x)).filter(k => k === z || !p.blocked(a, k)), back = ["ArrowLeft", "ArrowUp"].includes(e.key);
   const list = ["ArrowLeft", "ArrowRight"].includes(e.key) && z !== "bench" ? ks.filter(k => k[4] === z[4]) : ks, i = list.indexOf(z), to = z === "bench" ? list[0] : list[i + (back ? -1 : 1)];
   if (to) { move(id, to); refocus(`[data-box=${id}]`); }
@@ -222,4 +232,3 @@ async function share() {
   catch { $("sharelink").select(); $("sharemsg").textContent = "Kopiér linket herunder, og send det til de andre."; }
 }
 addEventListener("hashchange", () => { const s = decode(location.hash.slice(1)); if (s) { st = s; $("shared").hidden = false; all(); } });
-all();

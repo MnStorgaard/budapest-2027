@@ -20,6 +20,7 @@
 <p class="shared" id="shared" hidden>Du ser en plan, nogen har delt med dig. Ret bare løs, det ændrer ikke deres. <button id="mine">Start forfra</button></p>
 <main>
 <div class="preset"><div><p id="presettext"></p><p id="presetmsg" hidden><span id="presetsay" role="status"></span> <button class="textbtn" data-undo>Fortryd</button></p></div><button class="pick" id="presetbtn" data-preset></button></div>
+<div class="preset groupstrip" id="group"></div>
 <section id="rejse">
   <h2>Hvornår tager I <em>afsted?</em></h2>
   <p class="intro">Torsdag 6. maj er helligdag, så begge ture koster én feriedag: fredag.</p>
@@ -42,12 +43,14 @@
   <div class="chips" id="filters" role="group" aria-label="Filtrér oplevelser"></div>
   <div class="cards" id="acts"></div>
   <button class="pick more" id="more" hidden></button>
+  <div id="props" hidden><h3 class="foodhead">Forslag fra de andre</h3><p class="fine">Aktiviteter, de andre selv har tilføjet. Stem på dem ligesom resten.</p><div class="cards" id="propcards"></div></div>
   <h3 class="foodhead">Aftensmad</h3>
   <p class="fine">Vi fordeler jeres valg på aftenerne. Bestil bord til fire fredag og lørdag.</p>
   <div class="cards" id="food"></div>
 </section>
+<section id="ours"><h2>Det har I <em>valgt</em></h2><div id="oursbody" aria-live="polite"></div></section>
 <section id="plan" class="dark">
-  <div class="planhead"><div><h2>Jeres <em>plan</em></h2><p class="intro" id="planintro"></p></div><div class="row"><button class="outline" id="add">+ Aktivitet</button><button class="cta" id="share">Del jeres version</button></div></div>
+  <div class="planhead"><div><h2 id="plantitle">Jeres <em>plan</em></h2><p class="intro" id="planintro"></p></div><div class="row"><button class="outline" id="add">+ Aktivitet</button><button class="cta" id="share">Del jeres version</button></div></div>
   <p class="fine" id="draghelp">Træk kasserne rundt mellem dagene. På mobil og tablet: træk i prikkerne til venstre. Med tastatur: vælg en kasse og brug piletasterne.</p>
   <p class="fine saybar"><span id="say" role="status"></span> <button class="textbtn" id="undo" data-undo hidden>Fortryd</button><button class="textbtn" id="auto" hidden>Læg planen automatisk</button></p>
   <p id="sharemsg" class="fine" role="status"></p><input id="sharelink" readonly hidden aria-label="Link til jeres plan">
@@ -55,6 +58,7 @@
   <div id="warn"></div>
   <div class="days" id="days"></div>
   <div class="bench" id="bench" data-slot="bench"></div>
+  <div class="sendbox" id="sendbox" hidden><p>Er du tilfreds? Send din plan, så den tæller med i den fælles.</p><button class="cta" data-group="ready">Jeg er klar</button></div>
 </section>
 <section id="pris" class="split">
   <div>
@@ -84,7 +88,9 @@
   <label>Note (valgfri)<input name="note" maxlength="160" autocomplete="off" placeholder="Fx mødested eller tidspunkt"></label>
   <div class="row"><button class="cta" id="save" type="submit">Tilføj</button><button class="textbtn" id="cancel" type="button">Annuller</button></div></form></dialog>
 <dialog id="confirm" aria-labelledby="confirmtitle"><h3 id="confirmtitle">Overskriv dine valg?</h3><p id="confirmtext"></p><p class="fine">Aktiviteter, du selv har tilføjet, bliver bevaret.</p><div class="row"><button class="cta" id="keepmine">Behold mine valg</button><button class="textbtn" id="overwrite"></button></div></dialog>
-<div class="bar"><div><b id="barprice"></b><span id="barinfo"></span></div><a class="cta" href="#plan">Se plan</a></div>
-<script src="data.js"></script><script src="planner.js"></script><script src="app.js"></script>
+<div class="bar"><div><b id="barprice"></b><span id="barinfo"></span></div><a class="cta" id="seeplan" href="#plan">Se plan</a><div class="switch" id="switch" role="group" aria-label="Skift plan" hidden><button data-view="mine" aria-pressed="true">Min plan</button><button data-view="ours" aria-pressed="false">Vores plan</button></div></div>
+<div id="toast" role="status" hidden></div>
+<dialog id="groupdialog" aria-labelledby="grouptitle"></dialog>
+<script src="data.js"></script><script src="planner.js"></script><script src="votes.js"></script><script src="app.js"></script><script src="group.js"></script>
 </body>
 </html>

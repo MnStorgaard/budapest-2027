@@ -49,7 +49,7 @@ function makePlan(st) {
   const used = s => s.acts.reduce((n, a) => n + a.h, 0);
   const valid = a => a.slots.filter(k => !blocked(a, k) && slots[k].full + .01 >= a.h);
   const pinned = a => st.pins[a.id] && st.pins[a.id] !== "bench" && !blocked(a, st.pins[a.id]) ? st.pins[a.id] : null;
-  const manual = Object.keys(st.pins).some(id => id[0] !== "x"); // the user has moved something: stop auto-filling gaps
+  const manual = Object.keys(st.pins).some(id => id[0] !== "x" && st.pins[id] !== "bench"); // the user has moved something: stop auto-filling gaps
   const fits = (a, k) => used(slots[k]) + a.h <= slots[k].cap + .01;
   const cost = (a, k) => {
     const s = slots[k], i = a.pref.indexOf(k), day = Object.values(slots).filter(x => x.day === s.day).flatMap(x => x.acts);
@@ -82,10 +82,10 @@ function makePlan(st) {
     }
     return false;
   };
-  const active = [...own, ...ACTS.filter(a => on(st, a.id))], rest = active.filter(a => !pinned(a));
+  const active = [...own, ...[...ACTS, ...(st.extra || [])].filter(a => on(st, a.id))], rest = active.filter(a => !pinned(a));
   for (const a of active) if (pinned(a)) put(a, pinned(a));
   const benched = a => a.own || st.pins[a.id] === "bench";
-  const want = rest.filter(a => st.act[a.id] === 2 && !benched(a)).sort((a, b) => valid(a).length - valid(b).length || b.h - a.h);
+  const want = rest.filter(a => st.act[a.id] === 2 && !benched(a)).sort((a, b) => (st.rank ? st.rank[b.id] - st.rank[a.id] : 0) || valid(a).length - valid(b).length || b.h - a.h);
   for (const a of want) if (!place(a) && !bump(a)) missed.push({ a, why: why(a, valid(a), fl) });
   reserve.push(...rest.filter(benched));
   const left = rest.filter(a => st.act[a.id] === 1 && !benched(a)).sort((a, b) => b.h - a.h).filter(a => manual || !place(a, "empty"));
@@ -93,7 +93,8 @@ function makePlan(st) {
   // Dinners: dragged ones first, then the chosen ones in order
   const nights = trip.days.filter(d => d !== "sun"), dinners = {}, taken = new Set();
   for (const f of FOOD) if (on(st, f.id) && pinned(f) && !dinners[pinned(f).slice(0, 3)]) { dinners[pinned(f).slice(0, 3)] = f; taken.add(f.id); }
-  const pool = [...FOOD.filter(f => st.act[f.id] === 2), ...(manual ? [] : FOOD.filter(f => st.act[f.id] === 1))];
+  const byRank = (a, b) => st.rank ? st.rank[b.id] - st.rank[a.id] : 0;
+  const pool = [...FOOD.filter(f => st.act[f.id] === 2).sort(byRank), ...(manual ? [] : FOOD.filter(f => st.act[f.id] === 1))];
   for (const n of nights) {
     if (dinners[n]) continue;
     const f = pool.find(f => !taken.has(f.id) && !blocked(f, n + "-e"));
@@ -115,7 +116,7 @@ function makePlan(st) {
 
 // Moves one item. Everything else is locked where it is, so nothing jumps around. Returns an error text or "".
 function moveItem(st, id, to, index) {
-  const p = makePlan(st), all = [...ACTS, ...FOOD, ...ownActs(st)], a = all.find(x => x.id === id);
+  const p = makePlan(st), all = [...ACTS, ...FOOD, ...(st.extra || []), ...ownActs(st)], a = all.find(x => x.id === id);
   if (to === "bench") { if (a.nights) return "Sæt stedet til Nej for at fjerne det fra planen"; }
   else { const no = p.blocked(a, to); if (no) return no; }
   const lay = {}; for (const s of Object.values(p.slots)) lay[s.key] = s.items.map(x => x.id);
