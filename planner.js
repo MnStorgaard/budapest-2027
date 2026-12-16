@@ -24,8 +24,13 @@ function slotsFor(trip, fl) {
 // Activities the user has written themselves. They may sit in any slot.
 const ownActs = st => st.own.map(o => ({ id: o.id, name: o.t, note: o.n, own: true, cat: "own", area: "own", h: 1, price: 0, late: 1, slots: [], pref: [] }));
 
+// The plan follows the favourite flight. Until one is chosen it uses the days being viewed and the cheapest flight's times.
+const cheapest = trip => FLIGHTS.filter(f => f.trip === trip).filter(f => trip !== "thu" || hrs(f.out[1]) < 9).reduce((a, b) => a.total <= b.total ? a : b);
+const planTrip = st => { const f = FLIGHTS.find(x => x.id === st.flight); return TRIPS.find(t => t.id === (f ? f.trip : st.trip)); };
+const on = (st, id) => st.act[id] === 1 || st.act[id] === 2; // 3 = no answer, 0 = no
+
 function makePlan(st) {
-  const trip = TRIPS.find(t => t.id === st.trip), fl = FLIGHTS.find(f => f.id === st.flight);
+  const trip = planTrip(st), chosen = FLIGHTS.find(f => f.id === st.flight), fl = chosen || cheapest(trip.id);
   const slots = slotsFor(trip, fl), missed = [], reserve = [], own = ownActs(st);
   for (const o of own) {
     const k = st.pins[o.id];
@@ -77,7 +82,7 @@ function makePlan(st) {
     }
     return false;
   };
-  const active = [...own, ...ACTS.filter(a => st.act[a.id])], rest = active.filter(a => !pinned(a));
+  const active = [...own, ...ACTS.filter(a => on(st, a.id))], rest = active.filter(a => !pinned(a));
   for (const a of active) if (pinned(a)) put(a, pinned(a));
   const benched = a => a.own || st.pins[a.id] === "bench";
   const want = rest.filter(a => st.act[a.id] === 2 && !benched(a)).sort((a, b) => valid(a).length - valid(b).length || b.h - a.h);
@@ -87,7 +92,7 @@ function makePlan(st) {
   for (const a of left) if (manual || !place(a, "near")) reserve.push(a);
   // Dinners: dragged ones first, then the chosen ones in order
   const nights = trip.days.filter(d => d !== "sun"), dinners = {}, taken = new Set();
-  for (const f of FOOD) if (st.act[f.id] && pinned(f) && !dinners[pinned(f).slice(0, 3)]) { dinners[pinned(f).slice(0, 3)] = f; taken.add(f.id); }
+  for (const f of FOOD) if (on(st, f.id) && pinned(f) && !dinners[pinned(f).slice(0, 3)]) { dinners[pinned(f).slice(0, 3)] = f; taken.add(f.id); }
   const pool = [...FOOD.filter(f => st.act[f.id] === 2), ...(manual ? [] : FOOD.filter(f => st.act[f.id] === 1))];
   for (const n of nights) {
     if (dinners[n]) continue;
@@ -105,7 +110,7 @@ function makePlan(st) {
     if (night >= 0 && din > night) s.items.splice(din, 0, ...s.items.splice(night, 1)); // the night bath opens at 22, after dinner
     s.tight = used(s) > s.full + .5 && !s.closed;
   }
-  return { trip, fl, slots, missed, reserve, dinners, blocked, manual };
+  return { trip, fl, chosen, slots, missed, reserve, dinners, blocked, manual };
 }
 
 // Moves one item. Everything else is locked where it is, so nothing jumps around. Returns an error text or "".
@@ -141,34 +146,59 @@ function why(a, v, fl) {
 
 function budget(st, plan) {
   const hotel = HOTELS.find(h => h.id === st.hotel), acts = Object.values(plan.slots).flatMap(s => s.acts);
-  const b = { flight: plan.fl.total / 4, hotel: hotel.price[st.trip] / 4, acts: acts.reduce((n, a) => n + (a.price || 0), 0),
+  const b = { flight: plan.chosen ? plan.fl.total / 4 : 0, hotel: hotel ? hotel.price[plan.trip.id] / 4 : 0, acts: acts.reduce((n, a) => n + (a.price || 0), 0),
     food: st.food * (plan.trip.nights + (hrs(plan.fl.back[1]) > 15 ? .5 : 0)), bus: 100, unknown: acts.filter(a => a.price === null) };
   b.base = b.flight + b.hotel; b.total = b.base + b.acts + b.food + b.bus; return b;
 }
 
-const defaults = () => ({ trip: "wed", flight: "w1", hotel: "d5", food: 400, pins: {}, own: [], act: Object.fromEntries([...ACTS, ...FOOD].map(a => [a.id, a.s])) });
-// Share link, e.g. #p=wed.w1.d5.400.slot2parl2...~slot@fri-m&o=[["x1","Title","Note"]]
-const encode = s => "p=" + [s.trip, s.flight, s.hotel, s.food].join(".") + "." + Object.entries(s.act).map(([k, v]) => k.length === 3 ? k + "_" + v : k + v).join("")
+const blank = () => ({ trip: "wed", flight: null, flight2: null, hotel: null, hotel2: null, food: 400, pre: false, pins: {}, own: [], act: Object.fromEntries([...ACTS, ...FOOD].map(a => [a.id, 3])) });
+// Our suggested answers. Things we do not suggest stay unanswered.
+const preset = () => ({ ...blank(), pre: true, flight: "w1", flight2: "w4", hotel: "d5", hotel2: "me", act: Object.fromEntries([...ACTS, ...FOOD].map(a => [a.id, a.s || 3])) });
+// Has the user changed anything that switching suggestions on or off would overwrite? Own activities are always kept.
+function edited(st) {
+  const base = st.pre ? preset() : blank();
+  return ["flight", "flight2", "hotel", "hotel2"].some(k => st[k] !== base[k]) || Object.keys(base.act).some(k => st.act[k] !== base.act[k]) || Object.keys(st.pins).some(k => k[0] !== "x");
+}
+function withPreset(st, turnOn) {
+  return { ...(turnOn ? preset() : blank()), food: st.food, trip: turnOn ? "wed" : st.trip, own: st.own, pins: Object.fromEntries(Object.entries(st.pins).filter(([k]) => k[0] === "x")) };
+}
+// Sets first or second priority. Pressing the same one again clears it.
+function prioritise(st, kind, id, n) {
+  const one = kind, two = kind + "2", me = n === 1 ? one : two, other = n === 1 ? two : one;
+  if (st[me] === id) st[me] = null; else { if (st[other] === id) st[other] = null; st[me] = id; }
+}
+
+// Share link, e.g. #q=wed.w1.w4.d5.me.400.1.slot2parl3...~slot@fri-m&o=[["x1","Title","Note"]]. "-" = not chosen. Old links start with p=.
+const encode = s => "q=" + [s.trip, s.flight || "-", s.flight2 || "-", s.hotel || "-", s.hotel2 || "-", s.food, s.pre ? 1 : 0].join(".") + "." + Object.entries(s.act).map(([k, v]) => k.length === 3 ? k + "_" + v : k + v).join("")
   + Object.entries(s.pins).map(([k, v]) => "~" + k + "@" + v).join("") + (s.own.length ? "&o=" + encodeURIComponent(JSON.stringify(s.own.map(o => [o.id, o.t, o.n]))).replace(/[()'*!]/g, c => "%" + c.charCodeAt(0).toString(16)) : "");
 function decode(str) {
   let [main, extra] = (str || "").split("&o=");
   try { main = decodeURIComponent(main); } catch { return null; }
-  const m = /^p=(wed|thu)\.(\w+)\.(\w+)\.(\d+)\.([\w]+)(~.*)?$/.exec(main); if (!m) return null;
-  const s = defaults();
-  s.trip = m[1];
-  s.flight = FLIGHTS.some(f => f.id === m[2] && f.trip === m[1]) ? m[2] : FLIGHTS.find(f => f.trip === m[1]).id;
-  if (HOTELS.some(h => h.id === m[3])) s.hotel = m[3];
-  s.food = Math.min(2000, +m[4]);
-  for (const c of m[5].match(/.{5}/g) || []) { const k = c.slice(0, 4).replace("_", ""), v = +c[4]; if (k in s.act && v >= 0 && v <= 2) s.act[k] = v; }
+  const s = blank(), old = /^p=(wed|thu)\.(\w+)\.(\w+)\.(\d+)\.([\w]+)(~.*)?$/.exec(main);
+  const now = /^q=(wed|thu)\.([\w-]+)\.([\w-]+)\.([\w-]+)\.([\w-]+)\.(\d+)\.([01])\.([\w]+)(~.*)?$/.exec(main);
+  if (!old && !now) return null;
+  const flight = id => FLIGHTS.some(f => f.id === id) ? id : null, hotel = id => HOTELS.some(h => h.id === id) ? id : null;
+  let acts, pins;
+  if (old) { s.trip = old[1]; s.flight = flight(old[2]); s.hotel = hotel(old[3]); s.food = +old[4]; acts = old[5]; pins = old[6]; }
+  else { s.trip = now[1]; s.flight = flight(now[2]); s.flight2 = flight(now[3]); s.hotel = hotel(now[4]); s.hotel2 = hotel(now[5]); s.food = +now[6]; s.pre = now[7] === "1"; acts = now[8]; pins = now[9]; }
+  if (s.flight2 === s.flight) s.flight2 = null; if (s.hotel2 === s.hotel) s.hotel2 = null;
+  s.food = Math.min(2000, s.food);
+  for (const c of acts.match(/.{5}/g) || []) { const k = c.slice(0, 4).replace("_", ""), v = +c[4]; if (k in s.act && v >= 0 && v <= 3) s.act[k] = v; }
   try {
     for (const [id, t, n] of JSON.parse(decodeURIComponent(extra || "[]")).slice(0, 40))
       if (/^x\d{1,4}$/.test(id) && t && !s.own.some(o => o.id === id)) s.own.push({ id, t: String(t).slice(0, 60), n: String(n || "").slice(0, 160) });
   } catch {}
-  for (const p of (m[6] || "").split("~")) {
+  for (const p of (pins || "").split("~")) {
     const [k, v] = p.split("@"), a = ACTS.find(x => x.id === k), f = FOOD.find(x => x.id === k), o = s.own.find(x => x.id === k);
     const real = /^(wed|thu|fri|sat|sun)-[mae]$/.test(v);
     if (a && (a.slots.includes(v) || v === "bench") || f && real && v[4] === "e" && f.nights.includes(v.slice(0, 3)) || o && (real || v === "bench")) s.pins[k] = v;
   }
   return s;
 }
-if (typeof module !== "undefined") module.exports = { makePlan, moveItem, budget, defaults, encode, decode };
+// Plans saved by the first version contained our suggestions. If nothing was changed, start blank instead.
+function openSaved(str) {
+  const s = decode(str); if (!s || !/^p=/.test(str)) return s;
+  const same = s.flight === "w1" && s.hotel === "d5" && s.food === 400 && !s.own.length && !Object.keys(s.pins).length && [...ACTS, ...FOOD].every(a => s.act[a.id] === a.s);
+  return same ? null : s;
+}
+if (typeof module !== "undefined") module.exports = { makePlan, moveItem, budget, blank, preset, encode, decode };

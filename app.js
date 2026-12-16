@@ -5,30 +5,32 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch { return 
 const link = (url, label) => `<a href="${url}" target="_blank" rel="noopener">${label}</a>`;
 const fromLink = decode(location.hash.slice(1));
 let more = false;
-let st = fromLink || decode(store.get("plan")) || defaults(), filter = "all";
+let st = fromLink || openSaved(store.get("plan")) || blank(), filter = "all";
 $("shared").hidden = !fromLink;
 
 const pressed = b => `aria-pressed="${!!b}"`;
-const cheapest = trip => FLIGHTS.filter(f => f.trip === trip).filter(f => trip !== "thu" || hrs(f.out[1]) < 9).reduce((a, b) => a.total <= b.total ? a : b);
+// 1 = favourite, 2 = second priority
+const prio = (kind, id, name, one, two) => [1, 2].map(n => `<button class="prio" data-prio="${kind}" data-id="${id}" data-n="${n}" aria-label="${n === 1 ? "Favorit" : "2. prioritet"}: ${name}" ${pressed(st[kind + (n === 2 ? "2" : "")] === id)}>${n === 1 ? one : two}</button>`).join("");
 
 function renderTrip() {
-  const hotel = HOTELS.find(h => h.id === st.hotel);
-  const from = t => (cheapest(t.id).total + hotel.price[t.id]) / 4;
-  $("trips").innerHTML = TRIPS.map(t => `<button class="trip" data-trip="${t.id}" ${pressed(t.id === st.trip)}><img src="${t.img}" alt=""><span class="body"><span class="tag">${t.tag}</span><span class="t">${t.title}</span><span>${t.date} · ${t.nights} nætter</span><span>${t.text}</span><span class="price">fra ${kr(from(t))}</span><small>pr. person for fly og ${hotel.name}</small></span></button>`).join("");
+  const hotel = HOTELS.find(h => h.id === st.hotel) || HOTELS.reduce((a, b) => a.price.wed <= b.price.wed ? a : b);
+  const from = t => (cheapest(t.id).total + hotel.price[t.id]) / 4, has = (id, t) => (FLIGHTS.find(f => f.id === id) || {}).trip === t;
+  $("trips").innerHTML = TRIPS.map(t => `<button class="trip" data-trip="${t.id}" ${pressed(t.id === st.trip)}><img src="${t.img}" alt=""><span class="body"><span><span class="tag">${t.tag}</span>${has(st.flight, t.id) ? ` <span class="tag mine">Din favorit</span>` : ""}${has(st.flight2, t.id) ? ` <span class="tag mine">Din 2. prioritet</span>` : ""}</span><span class="t">${t.title}</span><span>${t.date} · ${t.nights} nætter</span><span>${t.text}</span><span class="price">fra ${kr(from(t))}</span><small>pr. person for fly og ${hotel.name}</small></span></button>`).join("");
   const diff = from(TRIPS[1]) - from(TRIPS[0]);
   $("compare").textContent = diff > 0 ? `Onsdag giver en nat mere og er alligevel ${kr(diff)} billigere pr. person, fordi morgenflyet på helligdagen er dyrt.` : `Onsdag giver en nat mere og koster ${kr(-diff)} ekstra pr. person.`;
+  $("flighthead").textContent = "Fly " + (st.trip === "wed" ? "onsdag" : "torsdag") + " til søndag";
   const leg = (day, [airline, dep, arr]) => `<span class="leg"><b>${day} ${dep}–${arr}</b> ${airline}</span>`;
-  $("flights").innerHTML = FLIGHTS.filter(f => f.trip === st.trip).map(f => `<button class="flight" data-flight="${f.id}" ${pressed(f.id === st.flight)}>${leg(f.trip === "wed" ? "Ons" : "Tor", f.out)}${leg("Søn", f.back)}<i>${f.note || ""}</i><b class="fp">${kr(f.total / 4)}</b></button>`).join("");
+  $("flights").innerHTML = FLIGHTS.filter(f => f.trip === st.trip).map(f => { const d = f.trip === "wed" ? "Ons" : "Tor"; return `<div class="flight" data-rank="${st.flight === f.id ? 1 : st.flight2 === f.id ? 2 : 0}">${leg(d, f.out)}${leg("Søn", f.back)}<i>${f.note || ""}</i><b class="fp">${kr(f.total / 4)}</b><span class="prios" role="group">${prio("flight", f.id, `${d} ${f.out[1]} ${f.out[0]}, hjem ${f.back[1]} ${f.back[0]}`, "1", "2")}</span></div>`; }).join("");
   const iso = TRIPS.find(t => t.id === st.trip).iso;
   $("momondo").href = `https://www.momondo.dk/flight-search/CPH-BUD/${iso}/2027-05-09/4adults?sort=price_a&fs=stops%3D0%3Bcfc%3D1`;
 }
 
 function renderHotels() {
-  const t = TRIPS.find(x => x.id === st.trip);
-  $("hotels").innerHTML = HOTELS.map(h => `<article class="hotelcard" data-on="${h.id === st.hotel}"><div class="photo"><img src="${h.img}" alt="${h.name}: ${h.alt}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></div><div class="hh"><h3>${h.name}</h3>${h.tag ? `<span class="tag">${h.tag}</span>` : ""}</div><p class="fine">${h.area}</p><p>${h.text}</p>
+  const t = planTrip(st);
+  $("hotels").innerHTML = HOTELS.map(h => `<article class="hotelcard" data-rank="${st.hotel === h.id ? 1 : st.hotel2 === h.id ? 2 : 0}"><div class="photo"><img src="${h.img}" alt="${h.name}: ${h.alt}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></div><div class="hh"><h3>${h.name}</h3>${h.tag ? `<span class="tag">${h.tag}</span>` : ""}</div><p class="fine">${h.area}</p><p>${h.text}</p>
     <ul class="facts"><li><span role="img" aria-label="${h.stars} ud af 5 stjerner"><span class="star">★</span> <b>${h.stars}/5</b></span> · <b>${h.score}</b> på Booking</li><li class="${h.food ? "yes" : "no"}">${h.food ? "Morgenmad med" : "Uden morgenmad"}</li><li class="${h.cancel ? "yes" : "no"}">${h.cancel ? "Gratis afbestilling" : "Kan ikke refunderes"}</li></ul>
-    <p class="price">${kr(h.price[st.trip] / 4)}</p><p class="fine">pr. person for ${t.nights} nætter · ${kr(h.price[st.trip] / 4 / t.nights)} pr. nat</p>
-    <button class="pick" data-hotel="${h.id}" ${pressed(h.id === st.hotel)}>${h.id === st.hotel ? "Valgt" : "Vælg hotel"}</button>
+    <p class="price">${kr(h.price[t.id] / 4)}</p><p class="fine">pr. person for ${t.nights} nætter · ${kr(h.price[t.id] / 4 / t.nights)} pr. nat</p>
+    <div class="prios" role="group">${prio("hotel", h.id, h.name, "Favorit", "2. prioritet")}</div>
     <p class="links">${link(`https://www.booking.com/hotel/hu/${h.slug}.da.html?checkin=${t.iso}&checkout=2027-05-09&group_adults=4&no_rooms=4&selected_currency=DKK`, "Booking")} ${link("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(h.q), "Kort")} ${link(h.web, "Web")}</p></article>`).join("");
 }
 
@@ -36,8 +38,8 @@ const choice = a => `<div class="choice" role="group" aria-label="${a.name}">${[
 function renderActs() {
   const fs = [["all", "Alle"], ...Object.entries(CATS), ["rain", "Regnvejr"], ["free", "Gratis"], ["in", "Valgt"]];
   $("filters").innerHTML = fs.map(([k, l]) => `<button data-filter="${k}" ${pressed(filter === k)}>${l}</button>`).join("");
-  const show = a => filter === "all" || a.cat === filter || filter === "rain" && a.rain || filter === "free" && a.price === 0 || filter === "in" && st.act[a.id] > 0;
-  const extra = a => filter === "all" && !more && a.s === 0 && st.act[a.id] === 0;
+  const show = a => filter === "all" || a.cat === filter || filter === "rain" && a.rain || filter === "free" && a.price === 0 || filter === "in" && on(st, a.id);
+  const extra = a => filter === "all" && !more && a.s === 0 && !on(st, a.id);
   const hidden = ACTS.filter(extra).length, list = ACTS.filter(a => show(a) && !extra(a));
   $("more").hidden = !hidden; $("more").textContent = `Vis ${hidden} flere forslag`;
   $("acts").innerHTML = list.map(a => `<article class="card" data-s="${st.act[a.id]}" id="a-${a.id}"><p class="meta"><span class="cat ${a.cat}">${CATS[a.cat]}</span><span>${a.price === null ? "Pris ukendt" : a.price ? "ca. " + a.price + " kr." : "Gratis"} · ${String(a.h).replace(".", ",")} t.</span></p><h3>${a.name}</h3><p>${a.text}</p><p class="fine">${a.fact}${a.url ? " " + link(a.url, "Kilde") : ""}</p>${choice(a)}</article>`).join("") || "<p>Ingen oplevelser passer på filteret. Vælg Alle for at se dem igen.</p>";
@@ -50,15 +52,19 @@ const box = a => `<div class="box ${a.nights ? "dinner" : a.cat}" data-box="${a.
 function renderPlan() {
   const p = makePlan(st), b = budget(st, p), hotel = HOTELS.find(h => h.id === st.hotel), acts = Object.values(p.slots).flatMap(s => s.acts);
   const leave = clock(hrs(p.fl.back[1]) - 2.67);
-  $("planintro").textContent = `${p.trip.date} · ${hotel.name} · ${acts.length} aktiviteter`;
+  const n = acts.length === 1 ? "1 aktivitet" : acts.length + " aktiviteter", empty = !Object.values(p.slots).some(s => s.items.length);
+  $("planintro").textContent = [p.trip.date, hotel ? hotel.name : "", n].filter(Boolean).join(" · ");
+  $("emptyplan").hidden = !empty;
+  $("presetbtn").textContent = st.pre ? "Fjern forvalgte" : "Vis forvalgte"; $("presetbtn").setAttribute("aria-pressed", st.pre);
+  $("presettext").textContent = st.pre ? "Du ser vores forslag. Ret det, du er uenig i." : "Du starter på en frisk. Vil du hellere rette i et færdigt forslag, så vis vores forvalgte.";
   $("warn").innerHTML = p.missed.length ? `<div class="warn"><b>Det her er der ikke plads til:</b><ul>${p.missed.map(m => `<li><b>${m.a.name}.</b> ${m.why}.</li>`).join("")}</ul></div>` : "";
   const zones = (d, part) => {
     const k = d + "-" + part, s = p.slots[k]; if (!s) return "";
     return `<div class="zone" data-slot="${k}"><h4>${PARTN[part]}${s.tight ? ` <em>Tæt program</em>` : ""}</h4>${s.items.map(box).join("") || `<p class="empty">Fri tid</p>`}</div>`;
   };
   $("days").innerHTML = p.trip.days.map((d, i) => {
-    const land = i ? "" : `<p class="travel"><b>Land kl. ${p.fl.out[2]}</b>Ved hotellet ca. kl. ${clock(hrs(p.fl.out[2]) + 1.5)} med bus 100E.</p>`;
-    const home = d === "sun" ? `<p class="travel"><b>Tag til lufthavnen ca. kl. ${leave}</b>Flyet går kl. ${p.fl.back[1]}, hjemme kl. ${p.fl.back[2]}.</p>` : "";
+    const land = i ? "" : !p.chosen ? `<p class="travel"><b>Ankomst</b>Vælg et fly for at se tiderne.</p>` : `<p class="travel"><b>Land kl. ${p.fl.out[2]}</b>Ved hotellet ca. kl. ${clock(hrs(p.fl.out[2]) + 1.5)} med bus 100E.</p>`;
+    const home = d !== "sun" ? "" : !p.chosen ? `<p class="travel"><b>Hjemrejse</b>Vælg et fly for at se tiderne.</p>` : `<p class="travel"><b>Tag til lufthavnen ca. kl. ${leave}</b>Flyet går kl. ${p.fl.back[1]}, hjemme kl. ${p.fl.back[2]}.</p>`;
     const closed = k => p.slots[k] && p.slots[k].closed, html = { m: zones(d, "m"), a: zones(d, "a"), e: zones(d, "e") };
     // Arrival and departure sit between what happens before and after them
     const body = !i ? "mae".split("").filter(x => closed(d + "-" + x)).map(x => html[x]).join("") + land + "mae".split("").filter(x => !closed(d + "-" + x)).map(x => html[x]).join("")
@@ -70,10 +76,12 @@ function renderPlan() {
   $("auto").hidden = !p.manual;
   $("foodrate").value = st.food; $("foodout").textContent = kr(st.food);
   const row = (l, v, n) => `<div class="line"><span>${l}${n ? `<small>${n}</small>` : ""}</span><b>${kr(v)}</b></div>`;
-  $("ticket").innerHTML = `<p class="route">CPH → BUD</p>${row("Fly", b.flight, p.fl.out[0] + (p.fl.back[0] !== p.fl.out[0] ? " / " + p.fl.back[0] : ""))}${row("Hotel", b.hotel, hotel.name + ", " + p.trip.nights + " nætter")}${row("Oplevelser i planen", b.acts, b.unknown.length ? "Uden " + b.unknown.map(a => a.name).join(", ") : "")}${row("Mad og drikke", b.food, "Skøn")}${row("Lufthavnsbus", b.bus, "Tur/retur")}<div class="total"><span>Pr. person</span><b>${kr(b.total)}</b></div><p class="fine">For alle fire: ${kr(b.total * 4)} Uden bybilletter, indtjekket bagage og sædevalg.</p>`;
-  $("barprice").textContent = kr(b.total); $("barinfo").textContent = ` pr. person · ${acts.length} aktiviteter`;
+  const pick = (l, id) => `<div class="line"><span>${l}</span><a href="#${id}">Vælg ${l.toLowerCase()}</a></div>`;
+  const lacks = [p.chosen ? "" : "fly", hotel ? "" : "hotel"].filter(Boolean).join(" og ");
+  $("ticket").innerHTML = `<p class="route">CPH → BUD</p>${p.chosen ? row("Fly", b.flight, p.fl.out[0] + (p.fl.back[0] !== p.fl.out[0] ? " / " + p.fl.back[0] : "")) : pick("Fly", "rejse")}${hotel ? row("Hotel", b.hotel, hotel.name + ", " + p.trip.nights + " nætter") : pick("Hotel", "hotel")}${row("Oplevelser i planen", b.acts, b.unknown.length ? "Uden " + b.unknown.map(a => a.name).join(", ") : "")}${row("Mad og drikke", b.food, "Skøn")}${row("Lufthavnsbus", b.bus, "Tur/retur")}<div class="total"><span>Pr. person${lacks ? `<small>Uden ${lacks}</small>` : ""}</span><b>${kr(b.total)}</b></div><p class="fine">For alle fire: ${kr(b.total * 4)} Uden bybilletter, indtjekket bagage og sædevalg.</p>`;
+  $("barprice").textContent = lacks === "fly og hotel" && !acts.length ? "Din plan er tom" : kr(b.total); $("barinfo").textContent = lacks === "fly og hotel" && !acts.length ? "" : ` pr. person${lacks ? " uden " + lacks : ""} · ${n}`;
   // To-do list
-  const todo = [["Nu", "fly", `Fly: ${p.fl.out[0]}${p.fl.back[0] !== p.fl.out[0] ? " ud og " + p.fl.back[0] + " hjem" : " begge veje"}, ${kr(p.fl.total)} for fire`], ["Nu", "hotel-" + hotel.id, `Hotel: fire værelser på ${hotel.name}${hotel.cancel ? " (gratis afbestilling)" : " (kan ikke refunderes)"}`],
+  const todo = [...(p.chosen ? [["Nu", "fly", `Fly: ${p.fl.out[0]}${p.fl.back[0] !== p.fl.out[0] ? " ud og " + p.fl.back[0] + " hjem" : " begge veje"}, ${kr(p.fl.total)} for fire`]] : []), ...(hotel ? [["Nu", "hotel-" + hotel.id, `Hotel: fire værelser på ${hotel.name}${hotel.cancel ? " (gratis afbestilling)" : " (kan ikke refunderes)"}`]] : []),
     ...acts.filter(a => a.book).map(a => [a.book[0], a.id, a.book[1]]), ...Object.entries(p.dinners).filter(([, f]) => f.book).map(([d, f]) => ["3–4 uger før", f.id, `Bord til fire: ${f.name}, ${DAYN[d].toLowerCase()} maj`]), ["April", "hours", "Tjek åbningstider igen for alt i planen"]];
   const order = ["Nu", "Start af april", "April", "4–6 uger før", "3–4 uger før", "2–3 uger før", "2 uger før", "1 uge før"];
   const done = new Set((store.get("done") || "").split(","));
@@ -87,18 +95,21 @@ function all() { renderTrip(); renderHotels(); renderActs(); renderFood(); rende
 function refocus(sel) { const el = document.querySelector(sel); if (el) el.focus({ preventScroll: true }); }
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
-  if (d.trip) { if (d.trip !== st.trip) { st.trip = d.trip; st.flight = cheapest(d.trip).id; } renderTrip(); renderHotels(); renderPlan(); refocus(`[data-trip=${d.trip}]`); }
-  else if (d.flight) { st.flight = d.flight; renderTrip(); renderPlan(); refocus(`[data-flight=${d.flight}]`); }
-  else if (d.hotel) { st.hotel = d.hotel; renderTrip(); renderHotels(); renderPlan(); refocus(`[data-hotel=${d.hotel}]`); }
+  if (d.trip) { st.trip = d.trip; renderTrip(); renderHotels(); renderPlan(); refocus(`[data-trip=${d.trip}]`); }
+  else if (d.prio) { prioritise(st, d.prio, d.id, +d.n); renderTrip(); renderHotels(); renderPlan(); refocus(`[data-prio=${d.prio}][data-id=${d.id}][data-n="${d.n}"]`); }
+  else if (d.preset !== undefined) { if (edited(st)) { $("confirmtext").textContent = st.pre ? "Du har ændret i forslaget. Fjerner du det nu, forsvinder dine ændringer også." : "Du har allerede valgt noget selv. Vores forslag overskriver dine valg af fly, hotel, oplevelser og mad."; $("overwrite").textContent = st.pre ? "Fjern alt" : "Overskriv mine valg"; $("confirm").showModal(); } else togglePreset(); }
+  else if (b.id === "overwrite") { $("confirm").close(); togglePreset(); }
+  else if (b.id === "keepmine") $("confirm").close();
   else if (d.filter) { filter = d.filter; renderActs(); refocus(`[data-filter=${d.filter}]`); }
   else if (d.act) {
-    st.act[d.act] = +d.v; if (d.v === "0" || d.v === "2" && st.pins[d.act] === "bench") delete st.pins[d.act];
-    const c = $("a-" + d.act); c.dataset.s = d.v; c.querySelectorAll("[data-act]").forEach(x => x.setAttribute("aria-pressed", x === b)); renderPlan();
+    const v = st.act[d.act] === +d.v ? 3 : +d.v; st.act[d.act] = v; // pressing the same answer again clears it
+    if (!on(st, d.act) || v === 2 && st.pins[d.act] === "bench") delete st.pins[d.act];
+    const c = $("a-" + d.act); c.dataset.s = v; c.querySelectorAll("[data-act]").forEach(x => x.setAttribute("aria-pressed", +x.dataset.v === v)); renderPlan();
   }
   else if (b.id === "more") { more = true; renderActs(); }
   else if (b.id === "share") share();
   else if (b.id === "auto") { keepUndo(); for (const k in st.pins) if (k[0] !== "x") delete st.pins[k]; renderPlan(); say("Planen er lagt automatisk igen.", true); }
-  else if (b.id === "undo") { st = decode(undo); all(); say("Fortrudt."); }
+  else if (d.undo !== undefined) { st = decode(undo); all(); say("Fortrudt."); }
   else if (d.drop) {
     keepUndo(); const own = st.own.find(o => o.id === d.drop), name = own ? own.t : [...ACTS, ...FOOD].find(x => x.id === d.drop).name;
     // Lock the rest first, so removing one box does not reshuffle the others
@@ -110,7 +121,7 @@ document.addEventListener("click", e => {
   else if (b.id === "add") openDialog();
   else if (d.edit) openDialog(d.edit);
   else if (b.id === "cancel") $("dialog").close();
-  else if (b.id === "mine") { st = defaults(); $("shared").hidden = true; history.replaceState(null, "", location.pathname); all(); }
+  else if (b.id === "mine") { st = blank(); $("shared").hidden = true; history.replaceState(null, "", location.pathname); all(); }
 });
 document.addEventListener("change", e => {
   const d = e.target.dataset;
@@ -119,13 +130,17 @@ document.addEventListener("change", e => {
 $("foodrate").addEventListener("input", e => { st.food = +e.target.value; renderPlan(); });
 let undo = "";
 const keepUndo = () => { undo = encode(st); };
-const say = (text, canUndo) => { $("say").textContent = text; $("undo").hidden = !canUndo; };
+const say = (text, canUndo) => { $("say").textContent = text; $("undo").hidden = !canUndo; $("presetmsg").hidden = true; };
+function togglePreset() {
+  keepUndo(); st = withPreset(st, !st.pre); all(); say(st.pre ? "Forvalgte er vist." : "Forvalgte er fjernet.", true);
+  $("presetmsg").hidden = false; $("presetsay").textContent = st.pre ? "Forslaget er lagt ind." : "Forslaget er fjernet.";
+}
 
 // Add or edit an own activity
 let editing = null;
 function openDialog(id) {
   editing = st.own.find(o => o.id === id) || null;
-  const trip = TRIPS.find(t => t.id === st.trip), at = editing && st.pins[id] !== "bench" && st.pins[id] || "fri-a", f = $("ownform");
+  const trip = planTrip(st), at = editing && st.pins[id] !== "bench" && st.pins[id] || "fri-a", f = $("ownform");
   f.day.innerHTML = trip.days.map(d => `<option value="${d}">${DAYN[d]} maj</option>`).join("");
   f.day.value = trip.days.includes(at.slice(0, 3)) ? at.slice(0, 3) : "fri"; f.part.value = at[4];
   f.title.value = editing ? editing.t : ""; f.note.value = editing ? editing.n : "";

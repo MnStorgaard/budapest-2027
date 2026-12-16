@@ -19,19 +19,20 @@
 </header>
 <p class="shared" id="shared" hidden>Du ser en plan, nogen har delt med dig. Ret bare løs, det ændrer ikke deres. <button id="mine">Start forfra</button></p>
 <main>
+<div class="preset"><div><p id="presettext"></p><p id="presetmsg" hidden><span id="presetsay" role="status"></span> <button class="textbtn" data-undo>Fortryd</button></p></div><button class="pick" id="presetbtn" data-preset></button></div>
 <section id="rejse">
   <h2>Hvornår tager I <em>afsted?</em></h2>
   <p class="intro">Torsdag 6. maj er helligdag, så begge ture koster én feriedag: fredag.</p>
   <div class="trips" id="trips"></div>
   <p class="callout" id="compare"></p>
-  <h3>Fly</h3>
-  <p class="fine">Direkte fra Kastrup. Pris pr. person tur/retur med kabinekuffert.</p>
+  <h3 id="flighthead">Fly</h3>
+  <p class="fine">Direkte fra Kastrup. Pris pr. person med kabinekuffert. Markér <b>1</b> for favorit og <b>2</b> for anden prioritet. De må gerne være på hver sin dag.</p>
   <div class="flights" id="flights"></div>
   <a id="momondo" target="_blank" rel="noopener">Se aktuelle priser hos Momondo</a>
 </section>
 <section id="hotel" class="sand">
   <h2>Fire værelser <em>i Pest</em></h2>
-  <p class="intro">Et værelse til hver. Priserne gælder jeres datoer og er set på Booking 16. december 2026.</p>
+  <p class="intro">Et værelse til hver. Vælg en favorit og en 2. prioritet. Priserne gælder jeres datoer og er set på Booking 16. december 2026.</p>
   <div class="hotels" id="hotels"></div>
   <p class="fine">Nogle priser kræver gratis login på Booking. Danubius er også set til 14.918 kr. for fire nætter, hvis I betaler på forhånd og kun kan få en del af pengene tilbage.</p>
 </section>
@@ -48,8 +49,9 @@
 <section id="plan" class="dark">
   <div class="planhead"><div><h2>Jeres <em>plan</em></h2><p class="intro" id="planintro"></p></div><div class="row"><button class="outline" id="add">+ Aktivitet</button><button class="cta" id="share">Del jeres version</button></div></div>
   <p class="fine" id="draghelp">Træk kasserne rundt mellem dagene. På mobil og tablet: træk i prikkerne til venstre. Med tastatur: vælg en kasse og brug piletasterne.</p>
-  <p class="fine saybar"><span id="say" role="status"></span> <button class="textbtn" id="undo" hidden>Fortryd</button><button class="textbtn" id="auto" hidden>Læg planen automatisk</button></p>
+  <p class="fine saybar"><span id="say" role="status"></span> <button class="textbtn" id="undo" data-undo hidden>Fortryd</button><button class="textbtn" id="auto" hidden>Læg planen automatisk</button></p>
   <p id="sharemsg" class="fine" role="status"></p><input id="sharelink" readonly hidden aria-label="Link til jeres plan">
+  <p class="emptyplan" id="emptyplan" hidden>Her er tomt endnu. <a href="#valg">Vælg oplevelser</a>, tilføj jeres egne, eller <button class="textbtn" data-preset>vis vores forslag</button></p>
   <div id="warn"></div>
   <div class="days" id="days"></div>
   <div class="bench" id="bench" data-slot="bench"></div>
@@ -81,6 +83,7 @@
   <label>Titel<input name="title" maxlength="60" required autocomplete="off"></label>
   <label>Note (valgfri)<input name="note" maxlength="160" autocomplete="off" placeholder="Fx mødested eller tidspunkt"></label>
   <div class="row"><button class="cta" id="save" type="submit">Tilføj</button><button class="textbtn" id="cancel" type="button">Annuller</button></div></form></dialog>
+<dialog id="confirm" aria-labelledby="confirmtitle"><h3 id="confirmtitle">Overskriv dine valg?</h3><p id="confirmtext"></p><p class="fine">Aktiviteter, du selv har tilføjet, bliver bevaret.</p><div class="row"><button class="cta" id="keepmine">Behold mine valg</button><button class="textbtn" id="overwrite"></button></div></dialog>
 <div class="bar"><div><b id="barprice"></b><span id="barinfo"></span></div><a class="cta" href="#plan">Se plan</a></div>
 <script src="data.js"></script><script src="planner.js"></script><script src="app.js"></script>
 </body>
