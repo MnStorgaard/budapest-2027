@@ -39,7 +39,7 @@ function renderHotels() {
   $("hotels").innerHTML = HOTELS.filter(h => !!h.flat === flats).map(h => `<article class="hotelcard" data-rank="${st.hotel === h.id ? 1 : st.hotel2 === h.id ? 2 : 0}">${flats ? flat(h) : hotel(h)}</article>`).join("");
   document.querySelectorAll("[data-stay]").forEach(b => b.setAttribute("aria-pressed", b.dataset.stay === stay));
   $("stayintro").textContent = flats ? "En hel lejlighed med et soveværelse til hver. Alle ligger højst 900 meter fra Deák tér. Set på Airbnb 16. december 2026." : "Et værelse til hver. Priserne gælder jeres datoer og er set på Booking 16. december 2026.";
-  $("staynote").textContent = flats ? "Prisen er for hele lejligheden delt med fire. I 7. distrikt skal boligforeningen godkende udlejningen senest 30. juni 2027, altså efter jeres tur. Spørg alligevel værten om registreringsnummer og godkendelse, før I betaler." : "Nogle priser kræver gratis login på Booking. Danubius er også set til 14.918 kr. for fire nætter, hvis I betaler på forhånd og kun kan få en del af pengene tilbage.";
+  $("staynote").textContent = flats ? "Prisen er for hele lejligheden delt med fire." : "Nogle priser kræver gratis login på Booking. Danubius er også set til 14.918 kr. for fire nætter, hvis I betaler på forhånd og kun kan få en del af pengene tilbage.";
   // A choice on the other tab should not be forgotten
   const away = [["hotel", "Din favorit"], ["hotel2", "Din 2. prioritet"]].map(([k, l]) => [HOTELS.find(h => h.id === st[k]), l]).filter(([h]) => h && !!h.flat !== flats);
   $("stayaway").hidden = !away.length; $("stayaway").textContent = away.map(([h, l]) => `${l} er ${h.name}`).join(", ") + ` (under ${flats ? "Hotel" : "Airbnb"}).`;
