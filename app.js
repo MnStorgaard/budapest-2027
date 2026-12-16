@@ -44,30 +44,34 @@ function renderActs() {
 }
 const renderFood = () => $("food").innerHTML = FOOD.map(f => `<article class="card" data-s="${st.act[f.id]}" id="a-${f.id}"><h3>${f.name}</h3><p>${f.text}</p><p class="fine">${f.fact} ${link("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(f.name + " Budapest"), "Kort")}</p>${choice(f)}</article>`).join("");
 
+const esc = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+// One draggable box. Own activities contain user text, so everything is escaped.
+const box = a => `<div class="box ${a.nights ? "dinner" : a.cat}" data-box="${a.id}" tabindex="0" role="group" aria-label="${esc(a.name)}" aria-describedby="draghelp"><span class="grip" aria-hidden="true"></span><span class="bt"><b>${esc(a.name)}</b>${a.own ? (a.note ? `<i>${esc(a.note)}</i>` : "") : `<small>${a.nights ? "Aftensmad" : a.id === "rnat" ? "Fra kl. 22" : CATS[a.cat]}${st.act[a.id] === 1 ? " · måske" : ""}</small>`}</span>${a.own ? `<button class="mini" data-edit="${a.id}" aria-label="Ret ${esc(a.name)}">Ret</button>` : ""}<button class="mini x" data-drop="${a.id}" aria-label="Fjern ${esc(a.name)} fra planen">×</button></div>`;
 function renderPlan() {
   const p = makePlan(st), b = budget(st, p), hotel = HOTELS.find(h => h.id === st.hotel), acts = Object.values(p.slots).flatMap(s => s.acts);
   const leave = clock(hrs(p.fl.back[1]) - 2.67);
-  $("planintro").textContent = `${p.trip.date} · ${hotel.name} · ${acts.length} oplevelser`;
+  $("planintro").textContent = `${p.trip.date} · ${hotel.name} · ${acts.length} aktiviteter`;
   $("warn").innerHTML = p.missed.length ? `<div class="warn"><b>Det her er der ikke plads til:</b><ul>${p.missed.map(m => `<li><b>${m.a.name}.</b> ${m.why}.</li>`).join("")}</ul></div>` : "";
+  const zones = (d, part) => {
+    const k = d + "-" + part, s = p.slots[k]; if (!s) return "";
+    return `<div class="zone" data-slot="${k}"><h4>${PARTN[part]}${s.tight ? ` <em>Tæt program</em>` : ""}</h4>${s.items.map(box).join("") || `<p class="empty">Fri tid</p>`}</div>`;
+  };
   $("days").innerHTML = p.trip.days.map((d, i) => {
-    const rows = [];
-    if (!i) rows.push(`<li class="travel"><b>Land kl. ${p.fl.out[2]}</b><span>Bus 100E til byen. I er ved hotellet ca. kl. ${clock(hrs(p.fl.out[2]) + 1.5)}.</span></li>`);
-    for (const part of "mae") {
-      const s = p.slots[d + "-" + part], dinner = part === "e" && p.dinners[d];
-      if (!s && !dinner) continue;
-      const din = dinner ? `<li class="dinner"><small>Aftensmad</small><b>${dinner.name}</b></li>` : part === "e" && d !== "sun" ? `<li class="dinner free"><small>Aftensmad</small><span>Find noget på vejen</span></li>` : "";
-      const list = s ? s.acts.map(a => `<li><small>${a.id === "rnat" ? "Fra kl. 22" : PARTN[part]}${st.act[a.id] === 1 ? " · måske" : ""}</small><b>${a.name}</b>${p.valid(a).length > 1 ? `<select data-pin="${a.id}" aria-label="Flyt ${a.name}"><option value="">Flyt …</option>${p.valid(a).map(k => `<option value="${k}" ${st.pins[a.id] === k ? "selected" : ""}>${DAYN[k.slice(0, 3)]} ${PARTN[k[4]].toLowerCase()}</option>`).join("")}${st.pins[a.id] ? `<option value="auto">Lad siden vælge</option>` : ""}</select>` : ""}</li>`) : [];
-      if (part === "e") { const before = s && s.acts[0] && ["boat", "cruz", "dusk"].includes(s.acts[0].id) && !s.lateOnly ? list.shift() : ""; rows.push(before, din, ...list); }
-      else rows.push(...(list.length ? list : [`<li class="free"><small>${PARTN[part]}</small><span>Fri tid</span></li>`]));
-    }
-    if (d === "sun") rows.push(`<li class="travel"><b>Tag til lufthavnen ca. kl. ${leave}</b><span>Flyet går kl. ${p.fl.back[1]}, hjemme kl. ${p.fl.back[2]}.</span></li>`);
-    return `<article class="day"><h3>${DAYN[d]} maj</h3><ol>${rows.join("")}</ol></article>`;
+    const land = i ? "" : `<p class="travel"><b>Land kl. ${p.fl.out[2]}</b>Ved hotellet ca. kl. ${clock(hrs(p.fl.out[2]) + 1.5)} med bus 100E.</p>`;
+    const home = d === "sun" ? `<p class="travel"><b>Tag til lufthavnen ca. kl. ${leave}</b>Flyet går kl. ${p.fl.back[1]}, hjemme kl. ${p.fl.back[2]}.</p>` : "";
+    const closed = k => p.slots[k] && p.slots[k].closed, html = { m: zones(d, "m"), a: zones(d, "a"), e: zones(d, "e") };
+    // Arrival and departure sit between what happens before and after them
+    const body = !i ? "mae".split("").filter(x => closed(d + "-" + x)).map(x => html[x]).join("") + land + "mae".split("").filter(x => !closed(d + "-" + x)).map(x => html[x]).join("")
+      : home ? html.m + (closed(d + "-a") ? "" : html.a) + home + (closed(d + "-a") ? html.a : "") + html.e : html.m + html.a + html.e;
+    return `<article class="day"><h3>${DAYN[d]} maj</h3>${body}</article>`;
   }).join("");
-  $("reserve").textContent = p.reserve.length ? "På reservebænken: " + p.reserve.map(a => a.name).join(", ") + "." : "";
+  const bench = [...p.missed.filter(m => !m.a.nights).map(m => m.a), ...p.reserve];
+  $("bench").innerHTML = `<h3>Reservebænk</h3>${bench.map(box).join("") || `<p class="empty">Træk noget herned, hvis I er i tvivl.</p>`}`;
+  $("auto").hidden = !p.manual;
   $("foodrate").value = st.food; $("foodout").textContent = kr(st.food);
   const row = (l, v, n) => `<div class="line"><span>${l}${n ? `<small>${n}</small>` : ""}</span><b>${kr(v)}</b></div>`;
   $("ticket").innerHTML = `<p class="route">CPH → BUD</p>${row("Fly", b.flight, p.fl.out[0] + (p.fl.back[0] !== p.fl.out[0] ? " / " + p.fl.back[0] : ""))}${row("Hotel", b.hotel, hotel.name + ", " + p.trip.nights + " nætter")}${row("Oplevelser i planen", b.acts, b.unknown.length ? "Uden " + b.unknown.map(a => a.name).join(", ") : "")}${row("Mad og drikke", b.food, "Skøn")}${row("Lufthavnsbus", b.bus, "Tur/retur")}<div class="total"><span>Pr. person</span><b>${kr(b.total)}</b></div><p class="fine">For alle fire: ${kr(b.total * 4)} Uden bybilletter, indtjekket bagage og sædevalg.</p>`;
-  $("barprice").textContent = kr(b.total); $("barinfo").textContent = ` pr. person · ${acts.length} oplevelser`;
+  $("barprice").textContent = kr(b.total); $("barinfo").textContent = ` pr. person · ${acts.length} aktiviteter`;
   // To-do list
   const todo = [["Nu", "fly", `Fly: ${p.fl.out[0]}${p.fl.back[0] !== p.fl.out[0] ? " ud og " + p.fl.back[0] + " hjem" : " begge veje"}, ${kr(p.fl.total)} for fire`], ["Nu", "hotel-" + hotel.id, `Hotel: fire værelser på ${hotel.name}${hotel.cancel ? " (gratis afbestilling)" : " (kan ikke refunderes)"}`],
     ...acts.filter(a => a.book).map(a => [a.book[0], a.id, a.book[1]]), ...Object.entries(p.dinners).filter(([, f]) => f.book).map(([d, f]) => ["3–4 uger før", f.id, `Bord til fire: ${f.name}, ${DAYN[d].toLowerCase()} maj`]), ["April", "hours", "Tjek åbningstider igen for alt i planen"]];
@@ -88,19 +92,114 @@ document.addEventListener("click", e => {
   else if (d.hotel) { st.hotel = d.hotel; renderTrip(); renderHotels(); renderPlan(); refocus(`[data-hotel=${d.hotel}]`); }
   else if (d.filter) { filter = d.filter; renderActs(); refocus(`[data-filter=${d.filter}]`); }
   else if (d.act) {
-    st.act[d.act] = +d.v; if (d.v === "0") delete st.pins[d.act];
+    st.act[d.act] = +d.v; if (d.v === "0" || d.v === "2" && st.pins[d.act] === "bench") delete st.pins[d.act];
     const c = $("a-" + d.act); c.dataset.s = d.v; c.querySelectorAll("[data-act]").forEach(x => x.setAttribute("aria-pressed", x === b)); renderPlan();
   }
   else if (b.id === "more") { more = true; renderActs(); }
   else if (b.id === "share") share();
+  else if (b.id === "auto") { keepUndo(); for (const k in st.pins) if (k[0] !== "x") delete st.pins[k]; renderPlan(); say("Planen er lagt automatisk igen.", true); }
+  else if (b.id === "undo") { st = decode(undo); all(); say("Fortrudt."); }
+  else if (d.drop) {
+    keepUndo(); const own = st.own.find(o => o.id === d.drop), name = own ? own.t : [...ACTS, ...FOOD].find(x => x.id === d.drop).name;
+    // Lock the rest first, so removing one box does not reshuffle the others
+    const p = makePlan(st), where = Object.values(p.slots).find(s => s.items.some(x => x.id === d.drop));
+    if (where) moveItem(st, d.drop, where.key, where.items.findIndex(x => x.id === d.drop));
+    if (own) st.own = st.own.filter(o => o !== own); else st.act[d.drop] = 0;
+    delete st.pins[d.drop]; renderActs(); renderFood(); renderPlan(); say(name + " er fjernet fra planen.", true);
+  }
+  else if (b.id === "add") openDialog();
+  else if (d.edit) openDialog(d.edit);
+  else if (b.id === "cancel") $("dialog").close();
   else if (b.id === "mine") { st = defaults(); $("shared").hidden = true; history.replaceState(null, "", location.pathname); all(); }
 });
 document.addEventListener("change", e => {
   const d = e.target.dataset;
-  if (d.pin) { if (e.target.value === "auto") delete st.pins[d.pin]; else if (e.target.value) st.pins[d.pin] = e.target.value; renderPlan(); refocus(`[data-pin=${d.pin}]`); }
   if (d.done) store.set("done", [...document.querySelectorAll("[data-done]:checked")].map(x => x.dataset.done).join(","));
 });
 $("foodrate").addEventListener("input", e => { st.food = +e.target.value; renderPlan(); });
+let undo = "";
+const keepUndo = () => { undo = encode(st); };
+const say = (text, canUndo) => { $("say").textContent = text; $("undo").hidden = !canUndo; };
+
+// Add or edit an own activity
+let editing = null;
+function openDialog(id) {
+  editing = st.own.find(o => o.id === id) || null;
+  const trip = TRIPS.find(t => t.id === st.trip), at = editing && st.pins[id] !== "bench" && st.pins[id] || "fri-a", f = $("ownform");
+  f.day.innerHTML = trip.days.map(d => `<option value="${d}">${DAYN[d]} maj</option>`).join("");
+  f.day.value = trip.days.includes(at.slice(0, 3)) ? at.slice(0, 3) : "fri"; f.part.value = at[4];
+  f.title.value = editing ? editing.t : ""; f.note.value = editing ? editing.n : "";
+  $("dialogtitle").textContent = editing ? "Ret aktivitet" : "Ny aktivitet"; $("save").textContent = editing ? "Gem" : "Tilføj";
+  $("dialog").showModal(); f.title.focus();
+}
+$("ownform").addEventListener("submit", e => {
+  e.preventDefault(); const f = e.target, t = f.title.value.trim(), n = f.note.value.trim(), slot = f.day.value + "-" + f.part.value;
+  if (!t) { f.title.value = ""; f.title.reportValidity(); return; }
+  keepUndo(); let o = editing;
+  if (o) { o.t = t; o.n = n; } else { o = { id: "x" + (Math.max(0, ...st.own.map(x => +x.id.slice(1))) + 1), t, n }; st.own.push(o); }
+  if (st.pins[o.id] !== slot) { delete st.pins[o.id]; st.pins[o.id] = slot; }
+  $("dialog").close(); renderPlan(); refocus(`[data-box=${o.id}]`); say(`${t} ligger nu ${slotName(slot)}.`, true);
+});
+$("dialog").addEventListener("click", e => { if (e.target === $("dialog")) $("dialog").close(); });
+
+// Drag and drop with pointer events, so it works with mouse, finger and pen
+const planEl = $("plan"), item = id => [...ACTS, ...FOOD, ...ownActs(st)].find(a => a.id === id);
+let drag = null;
+function move(id, to, index) {
+  keepUndo(); const err = moveItem(st, id, to, index);
+  if (!err) renderPlan();
+  say(err ? err + "." : `${item(id).name} ligger nu ${to === "bench" ? "på reservebænken" : slotName(to)}.`, !err);
+  return !err;
+}
+planEl.addEventListener("pointerdown", e => {
+  const el = e.target.closest(".box"); if (!el || e.button || e.target.closest("button")) return;
+  if (e.pointerType === "touch" && !e.target.closest(".grip")) return; // a finger on the text scrolls the page
+  e.preventDefault(); el.focus({ preventScroll: true });
+  drag = { id: el.dataset.box, el, x: e.clientX, y: e.clientY, pid: e.pointerId };
+});
+function startDrag() {
+  const r = drag.el.getBoundingClientRect(), g = drag.ghost = drag.el.cloneNode(true);
+  g.classList.add("ghost-box"); g.removeAttribute("data-box"); g.style.width = r.width + "px"; drag.dx = drag.x - r.left; drag.dy = drag.y - r.top;
+  document.body.append(g); drag.el.classList.add("lifted"); planEl.classList.add("dragging");
+  const p = makePlan(st), a = item(drag.id);
+  planEl.querySelectorAll("[data-slot]").forEach(z => z.classList.toggle("no", z.dataset.slot === "bench" ? !!a.nights : !!p.blocked(a, z.dataset.slot)));
+  drag.line = document.createElement("div"); drag.line.className = "line-in"; requestAnimationFrame(autoScroll);
+}
+function track() {
+  drag.ghost.style.transform = `translate(${drag.cx - drag.dx}px,${drag.cy - drag.dy}px) rotate(1.5deg)`;
+  const under = document.elementFromPoint(drag.cx, drag.cy), z = under && under.closest("[data-slot]");
+  planEl.querySelectorAll(".over").forEach(x => x !== z && x.classList.remove("over"));
+  drag.zone = z; if (!z) { drag.line.remove(); return; }
+  z.classList.add("over"); if (z.classList.contains("no")) { drag.line.remove(); return; }
+  const boxes = [...z.querySelectorAll(".box")], next = boxes.find(b => { const r = b.getBoundingClientRect(); return drag.cy < r.top + r.height / 2; });
+  drag.index = next ? boxes.indexOf(next) : boxes.length;
+  if (next) z.insertBefore(drag.line, next); else z.append(drag.line);
+}
+function autoScroll() {
+  if (!drag || !drag.ghost) return; const edge = 90, bottom = innerHeight - 70;
+  const v = drag.cy < edge ? (drag.cy - edge) / 6 : drag.cy > bottom - edge ? (drag.cy - bottom + edge) / 6 : 0;
+  if (v) { scrollBy({ top: v, behavior: "instant" }); track(); } requestAnimationFrame(autoScroll);
+}
+addEventListener("pointermove", e => {
+  if (!drag || e.pointerId !== drag.pid) return; drag.cx = e.clientX; drag.cy = e.clientY;
+  if (!drag.ghost) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return; startDrag(); } track();
+});
+function endDrag(drop) {
+  if (!drag) return; const d = drag; drag = null; if (!d.ghost) return;
+  d.ghost.remove(); d.line.remove(); d.el.classList.remove("lifted"); planEl.classList.remove("dragging"); planEl.querySelectorAll(".over,.no").forEach(x => x.classList.remove("over", "no"));
+  if (drop && d.zone) { move(d.id, d.zone.dataset.slot, d.index); refocus(`[data-box=${d.id}]`); }
+}
+addEventListener("pointerup", e => drag && e.pointerId === drag.pid && endDrag(true));
+addEventListener("pointercancel", () => endDrag(false));
+// Keyboard: arrow keys move the focused box, Escape cancels a drag
+planEl.addEventListener("keydown", e => {
+  if (!e.target.matches(".box") || !e.key.startsWith("Arrow")) return; e.preventDefault();
+  const id = e.target.dataset.box, p = makePlan(st), a = item(id), z = e.target.closest("[data-slot]").dataset.slot;
+  const ks = p.trip.days.flatMap(d => [..."mae"].map(x => d + "-" + x)).filter(k => k === z || !p.blocked(a, k)), back = ["ArrowLeft", "ArrowUp"].includes(e.key);
+  const list = ["ArrowLeft", "ArrowRight"].includes(e.key) && z !== "bench" ? ks.filter(k => k[4] === z[4]) : ks, i = list.indexOf(z), to = z === "bench" ? list[0] : list[i + (back ? -1 : 1)];
+  if (to) { move(id, to); refocus(`[data-box=${id}]`); }
+});
+addEventListener("keydown", e => { if (e.key === "Escape") endDrag(false); });
 async function share() {
   const url = location.href.split("#")[0] + "#" + encode(st);
   $("sharelink").value = url; $("sharelink").hidden = false;

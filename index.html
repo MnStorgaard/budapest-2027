@@ -46,11 +46,13 @@
   <div class="cards" id="food"></div>
 </section>
 <section id="plan" class="dark">
-  <div class="planhead"><div><h2>Jeres <em>plan</em></h2><p class="intro" id="planintro"></p></div><button class="cta" id="share">Del jeres version</button></div>
+  <div class="planhead"><div><h2>Jeres <em>plan</em></h2><p class="intro" id="planintro"></p></div><div class="row"><button class="outline" id="add">+ Aktivitet</button><button class="cta" id="share">Del jeres version</button></div></div>
+  <p class="fine" id="draghelp">Træk kasserne rundt mellem dagene. På mobil og tablet: træk i prikkerne til venstre. Med tastatur: vælg en kasse og brug piletasterne.</p>
+  <p class="fine saybar"><span id="say" role="status"></span> <button class="textbtn" id="undo" hidden>Fortryd</button><button class="textbtn" id="auto" hidden>Læg planen automatisk</button></p>
   <p id="sharemsg" class="fine" role="status"></p><input id="sharelink" readonly hidden aria-label="Link til jeres plan">
   <div id="warn"></div>
   <div class="days" id="days"></div>
-  <p class="fine" id="reserve"></p>
+  <div class="bench" id="bench" data-slot="bench"></div>
 </section>
 <section id="pris" class="split">
   <div>
@@ -74,6 +76,11 @@
 </section>
 </main>
 <footer><p><b>Om tallene.</b> Fly er set på Momondo og hoteller på Booking 16. december 2026. De ændrer sig løbende. Forint er omregnet med ca. 1,93 kr. pr. 100. Åbningstider er fra 2026 og skal tjekkes igen i april 2027.</p><p>Hotelbillederne vises fra hotellernes egne hjemmesider. De øvrige billeder er AI-genererede stemningsbilleder.</p></footer>
+<dialog id="dialog" aria-labelledby="dialogtitle"><form id="ownform"><h3 id="dialogtitle">Ny aktivitet</h3>
+  <div class="two"><label>Dag<select name="day"></select></label><label>Periode<select name="part"><option value="m">Morgen</option><option value="a">Middag</option><option value="e">Aften</option></select></label></div>
+  <label>Titel<input name="title" maxlength="60" required autocomplete="off"></label>
+  <label>Note (valgfri)<input name="note" maxlength="160" autocomplete="off" placeholder="Fx mødested eller tidspunkt"></label>
+  <div class="row"><button class="cta" id="save" type="submit">Tilføj</button><button class="textbtn" id="cancel" type="button">Annuller</button></div></form></dialog>
 <div class="bar"><div><b id="barprice"></b><span id="barinfo"></span></div><a class="cta" href="#plan">Se plan</a></div>
 <script src="data.js"></script><script src="planner.js"></script><script src="app.js"></script>
 </body>

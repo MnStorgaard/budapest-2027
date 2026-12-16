@@ -1,7 +1,8 @@
 // Pure planning logic: puts chosen activities and dinners into the trip. No DOM here, so it can be tested on its own.
 const hrs = t => { const [h, m] = t.split(".").map(Number); return h + m / 60; };
 const DAYN = { wed: "Onsdag 5.", thu: "Torsdag 6.", fri: "Fredag 7.", sat: "Lørdag 8.", sun: "Søndag 9." };
-const PARTN = { m: "Formiddag", a: "Eftermiddag", e: "Aften" };
+const PARTN = { m: "Morgen", a: "Middag", e: "Aften" };
+const slotName = k => DAYN[k.slice(0, 3)].split(" ")[0].toLowerCase() + " " + PARTN[k[4]].toLowerCase();
 const clock = h => { const q = Math.round(h * 4) / 4; return Math.floor(q) + "." + String(Math.round(q % 1 * 60)).padStart(2, "0"); };
 const lastDay = t => t.days[t.days.length - 1];
 
@@ -20,33 +21,51 @@ function slotsFor(trip, fl) {
   return out;
 }
 
+// Activities the user has written themselves. They may sit in any slot.
+const ownActs = st => st.own.map(o => ({ id: o.id, name: o.t, note: o.n, own: true, cat: "own", area: "own", h: 1, price: 0, late: 1, slots: [], pref: [] }));
+
 function makePlan(st) {
   const trip = TRIPS.find(t => t.id === st.trip), fl = FLIGHTS.find(f => f.id === st.flight);
-  const slots = slotsFor(trip, fl), missed = [], reserve = [];
+  const slots = slotsFor(trip, fl), missed = [], reserve = [], own = ownActs(st);
+  for (const o of own) {
+    const k = st.pins[o.id];
+    if (k && trip.days.includes(k.slice(0, 3)) && !slots[k]) slots[k] = { key: k, day: k.slice(0, 3), part: k[4], cap: 0, full: 0, closed: true, acts: [] };
+  }
+  // Why something cannot go in a slot, or "" when it can. A full slot is allowed when the user drags there.
+  const blocked = (a, k) => {
+    const s = slots[k];
+    if (!s) return "I er ikke i Budapest " + slotName(k);
+    if (a.own) return "";
+    if (s.closed) return "I er ikke i Budapest " + slotName(k);
+    if (a.nights) return k[4] !== "e" || !a.nights.includes(s.day) ? a.name + " er et sted til aftensmad" : s.lateOnly && !a.late ? "I lander for sent til " + a.name : "";
+    if (!a.slots.includes(k)) return a.name + " er lukket eller passer ikke " + slotName(k);
+    return s.lateOnly && !a.late ? "I lander for sent til " + a.name : "";
+  };
   const used = s => s.acts.reduce((n, a) => n + a.h, 0);
-  const valid = a => a.slots.filter(k => slots[k] && slots[k].full + .01 >= a.h && (!slots[k].lateOnly || a.late));
-  const pinned = a => st.pins[a.id] && valid(a).includes(st.pins[a.id]) ? st.pins[a.id] : null;
-  const fits = (a, k) => used(slots[k]) + a.h <= (pinned(a) ? slots[k].full : slots[k].cap) + .01;
+  const valid = a => a.slots.filter(k => !blocked(a, k) && slots[k].full + .01 >= a.h);
+  const pinned = a => st.pins[a.id] && st.pins[a.id] !== "bench" && !blocked(a, st.pins[a.id]) ? st.pins[a.id] : null;
+  const manual = Object.keys(st.pins).some(id => id[0] !== "x"); // the user has moved something: stop auto-filling gaps
+  const fits = (a, k) => used(slots[k]) + a.h <= slots[k].cap + .01;
   const cost = (a, k) => {
     const s = slots[k], i = a.pref.indexOf(k), day = Object.values(slots).filter(x => x.day === s.day).flatMap(x => x.acts);
     return (i < 0 ? 3 : i) + (s.acts.length ? (s.acts.every(x => x.area === a.area || x.area === "river") ? 1.5 : 5) : 0)
       + day.filter(x => x.cat === a.cat).length * 1.5 - day.filter(x => x.area === a.area).length * .5;
   };
-  const want = ACTS.filter(a => st.act[a.id] === 2), maybe = ACTS.filter(a => st.act[a.id] === 1);
-  const rank = (a, b) => (pinned(b) ? 1 : 0) - (pinned(a) ? 1 : 0) || valid(a).length - valid(b).length || b.h - a.h;
-  // "Maybe" items fill empty slots first, then short gaps next to something nearby
-  const near = (a, k) => used(slots[k]) + a.h <= 3 && slots[k].part !== "e" && slots[k].acts.every(x => x.area === a.area || a.area === "river");
-  const place = (a, mode) => {
-    const p = pinned(a);
-    const ks = (p ? [p] : valid(a)).filter(k => fits(a, k) && (p || !mode || !slots[k].acts.length || mode === "near" && near(a, k)));
-    if (!ks.length) return false;
-    ks.sort((x, y) => cost(a, x) - cost(a, y));
-    slots[ks[0]].acts.push(a);
+  const put = (a, k) => {
+    slots[k].acts.push(a);
     if (a.id === "rnat") { // sleep in after the night bath
-      const next = slots[trip.days[trip.days.indexOf(slots[ks[0]].day) + 1] + "-m"];
+      const next = slots[trip.days[trip.days.indexOf(slots[k].day) + 1] + "-m"];
       if (next) next.cap = Math.min(next.cap, Math.max(2.5, used(next)));
     }
     return true;
+  };
+  // "Maybe" items fill empty slots first, then short gaps next to something nearby
+  const near = (a, k) => used(slots[k]) + a.h <= 3 && slots[k].part !== "e" && slots[k].acts.every(x => x.area === a.area || a.area === "river");
+  const place = (a, mode) => {
+    const ks = valid(a).filter(k => fits(a, k) && (!mode || !slots[k].acts.length || mode === "near" && near(a, k)));
+    if (!ks.length) return false;
+    ks.sort((x, y) => cost(a, x) - cost(a, y));
+    return put(a, ks[0]);
   };
   // A chosen item may push an unpinned chosen item to another slot before we give up on it
   const bump = a => {
@@ -58,22 +77,60 @@ function makePlan(st) {
     }
     return false;
   };
-  for (const a of [...want].sort(rank)) if (!place(a) && !bump(a)) missed.push({ a, why: why(a, valid(a), fl) });
-  const big = (a, b) => (pinned(b) ? 1 : 0) - (pinned(a) ? 1 : 0) || b.h - a.h;
-  const left = [...maybe].sort(big).filter(a => !place(a, "empty"));
-  for (const a of left) if (!place(a, "near")) reserve.push(a);
-  // Evening order: the night bath is always last
-  for (const s of Object.values(slots)) s.acts.sort((x, y) => (x.id === "rnat") - (y.id === "rnat") || (y.area === "river") - (x.area === "river"));
-  // Dinners
+  const active = [...own, ...ACTS.filter(a => st.act[a.id])], rest = active.filter(a => !pinned(a));
+  for (const a of active) if (pinned(a)) put(a, pinned(a));
+  const benched = a => a.own || st.pins[a.id] === "bench";
+  const want = rest.filter(a => st.act[a.id] === 2 && !benched(a)).sort((a, b) => valid(a).length - valid(b).length || b.h - a.h);
+  for (const a of want) if (!place(a) && !bump(a)) missed.push({ a, why: why(a, valid(a), fl) });
+  reserve.push(...rest.filter(benched));
+  const left = rest.filter(a => st.act[a.id] === 1 && !benched(a)).sort((a, b) => b.h - a.h).filter(a => manual || !place(a, "empty"));
+  for (const a of left) if (manual || !place(a, "near")) reserve.push(a);
+  // Dinners: dragged ones first, then the chosen ones in order
   const nights = trip.days.filter(d => d !== "sun"), dinners = {}, taken = new Set();
-  const pool = [...FOOD.filter(f => st.act[f.id] === 2), ...FOOD.filter(f => st.act[f.id] === 1)];
+  for (const f of FOOD) if (st.act[f.id] && pinned(f) && !dinners[pinned(f).slice(0, 3)]) { dinners[pinned(f).slice(0, 3)] = f; taken.add(f.id); }
+  const pool = [...FOOD.filter(f => st.act[f.id] === 2), ...(manual ? [] : FOOD.filter(f => st.act[f.id] === 1))];
   for (const n of nights) {
-    const late = slots[n + "-e"] && slots[n + "-e"].lateOnly;
-    const f = pool.find(f => !taken.has(f.id) && f.nights.includes(n) && (!late || f.late));
+    if (dinners[n]) continue;
+    const f = pool.find(f => !taken.has(f.id) && !blocked(f, n + "-e"));
     if (f) { dinners[n] = f; taken.add(f.id); }
   }
   for (const f of FOOD) if (st.act[f.id] === 2 && !taken.has(f.id)) missed.push({ a: f, why: "Der er ikke flere aftener" });
-  return { trip, fl, slots, missed, reserve, dinners, valid };
+  // Order inside each slot: the user's own order when dragged, otherwise sunset, dinner, night
+  const order = Object.keys(st.pins), auto = a => a.nights ? 1 : a.id === "rnat" ? 3 : ["boat", "cruz", "dusk"].includes(a.id) ? 0 : 2;
+  for (const s of Object.values(slots)) {
+    s.items = [...s.acts]; if (s.part === "e" && dinners[s.day]) s.items.push(dinners[s.day]);
+    const pos = a => manual && pinned(a) ? order.indexOf(a.id) : 999;
+    s.items.sort((x, y) => pos(x) - pos(y) || (s.part === "e" ? (s.lateOnly ? (y.nights ? 1 : 0) - (x.nights ? 1 : 0) : auto(x) - auto(y)) : (y.area === "river") - (x.area === "river")));
+    const night = s.items.findIndex(x => x.id === "rnat"), din = s.items.findIndex(x => x.nights);
+    if (night >= 0 && din > night) s.items.splice(din, 0, ...s.items.splice(night, 1)); // the night bath opens at 22, after dinner
+    s.tight = used(s) > s.full + .5 && !s.closed;
+  }
+  return { trip, fl, slots, missed, reserve, dinners, blocked, manual };
+}
+
+// Moves one item. Everything else is locked where it is, so nothing jumps around. Returns an error text or "".
+function moveItem(st, id, to, index) {
+  const p = makePlan(st), all = [...ACTS, ...FOOD, ...ownActs(st)], a = all.find(x => x.id === id);
+  if (to === "bench") { if (a.nights) return "Sæt stedet til Nej for at fjerne det fra planen"; }
+  else { const no = p.blocked(a, to); if (no) return no; }
+  const lay = {}; for (const s of Object.values(p.slots)) lay[s.key] = s.items.map(x => x.id);
+  const from = Object.keys(lay).find(k => lay[k].includes(id)), fromAt = from ? lay[from].indexOf(id) : -1;
+  if (from) lay[from].splice(fromAt, 1);
+  if (to !== "bench") {
+    const list = lay[to] = lay[to] || [], other = a.nights && from !== to && list.find(x => FOOD.some(f => f.id === x));
+    if (other) { // one dinner per evening: swap
+      const o = FOOD.find(f => f.id === other);
+      if (from && p.blocked(o, from)) return p.blocked(o, from);
+      list.splice(list.indexOf(other), 1); if (from) lay[from].splice(fromAt, 0, other);
+    }
+    const at = index == null ? list.length : Math.min(index - (from === to && fromAt < index ? 1 : 0), list.length);
+    list.splice(at, 0, id);
+  }
+  const pins = {};
+  for (const [k, ids] of Object.entries(lay)) for (const x of ids) pins[x] = k;
+  for (const [x, k] of Object.entries(st.pins)) if (!pins[x] && (k === "bench" || x[0] === "x")) pins[x] = k;
+  if (to === "bench") pins[id] = "bench";
+  st.pins = pins; return "";
 }
 
 function why(a, v, fl) {
@@ -89,19 +146,29 @@ function budget(st, plan) {
   b.base = b.flight + b.hotel; b.total = b.base + b.acts + b.food + b.bus; return b;
 }
 
-const defaults = () => ({ trip: "wed", flight: "w1", hotel: "d5", food: 400, pins: {}, act: Object.fromEntries([...ACTS, ...FOOD].map(a => [a.id, a.s])) });
-// Share link, e.g. #p=wed.w1.d5.400.slot2parl2...~slot@fri-m
+const defaults = () => ({ trip: "wed", flight: "w1", hotel: "d5", food: 400, pins: {}, own: [], act: Object.fromEntries([...ACTS, ...FOOD].map(a => [a.id, a.s])) });
+// Share link, e.g. #p=wed.w1.d5.400.slot2parl2...~slot@fri-m&o=[["x1","Title","Note"]]
 const encode = s => "p=" + [s.trip, s.flight, s.hotel, s.food].join(".") + "." + Object.entries(s.act).map(([k, v]) => k.length === 3 ? k + "_" + v : k + v).join("")
-  + (Object.keys(s.pins).length ? "~" + Object.entries(s.pins).map(([k, v]) => k + "@" + v).join("~") : "");
+  + Object.entries(s.pins).map(([k, v]) => "~" + k + "@" + v).join("") + (s.own.length ? "&o=" + encodeURIComponent(JSON.stringify(s.own.map(o => [o.id, o.t, o.n]))).replace(/[()'*!]/g, c => "%" + c.charCodeAt(0).toString(16)) : "");
 function decode(str) {
-  const m = /^p=(wed|thu)\.(\w+)\.(\w+)\.(\d+)\.([\w]+)(~.*)?$/.exec(str || ""); if (!m) return null;
+  let [main, extra] = (str || "").split("&o=");
+  try { main = decodeURIComponent(main); } catch { return null; }
+  const m = /^p=(wed|thu)\.(\w+)\.(\w+)\.(\d+)\.([\w]+)(~.*)?$/.exec(main); if (!m) return null;
   const s = defaults();
   s.trip = m[1];
   s.flight = FLIGHTS.some(f => f.id === m[2] && f.trip === m[1]) ? m[2] : FLIGHTS.find(f => f.trip === m[1]).id;
   if (HOTELS.some(h => h.id === m[3])) s.hotel = m[3];
   s.food = Math.min(2000, +m[4]);
   for (const c of m[5].match(/.{5}/g) || []) { const k = c.slice(0, 4).replace("_", ""), v = +c[4]; if (k in s.act && v >= 0 && v <= 2) s.act[k] = v; }
-  for (const p of (m[6] || "").split("~")) { const [k, v] = p.split("@"), a = ACTS.find(x => x.id === k); if (a && a.slots.includes(v)) s.pins[k] = v; }
+  try {
+    for (const [id, t, n] of JSON.parse(decodeURIComponent(extra || "[]")).slice(0, 40))
+      if (/^x\d{1,4}$/.test(id) && t && !s.own.some(o => o.id === id)) s.own.push({ id, t: String(t).slice(0, 60), n: String(n || "").slice(0, 160) });
+  } catch {}
+  for (const p of (m[6] || "").split("~")) {
+    const [k, v] = p.split("@"), a = ACTS.find(x => x.id === k), f = FOOD.find(x => x.id === k), o = s.own.find(x => x.id === k);
+    const real = /^(wed|thu|fri|sat|sun)-[mae]$/.test(v);
+    if (a && (a.slots.includes(v) || v === "bench") || f && real && v[4] === "e" && f.nights.includes(v.slice(0, 3)) || o && (real || v === "bench")) s.pins[k] = v;
+  }
   return s;
 }
-if (typeof module !== "undefined") module.exports = { makePlan, budget, defaults, encode, decode };
+if (typeof module !== "undefined") module.exports = { makePlan, moveItem, budget, defaults, encode, decode };
